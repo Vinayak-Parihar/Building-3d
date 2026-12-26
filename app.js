@@ -496,7 +496,7 @@ const lamps = [[at(W / 2, 16, 8), 34], [at(14, -40, 24), 60]].map(([p, power]) =
 // the light: floors repeat every 10 ft and flat 101 mirrors 102, which leaves two balconies to look at.
 const balcony = { value: 0 };                             // strength, 0 by day
 const bulbs = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), FLOORS * 3);
-for (let f = 1, i = 0; f <= FLOORS; f++) for (const [x, y, w, d] of [[5.5, 3.45, 1.3, .3], [W - 5.5, 3.45, 1.3, .3], [3.2, 39.3, .3, 1.3]])
+for (let f = 1, i = 0; f <= FLOORS; f++) for (const [x, y, w, d] of [[5, 3.45, 1.3, .3], [W - 5, 3.45, 1.3, .3], [3.2, 39.3, .3, 1.3]])
   bulbs.setMatrixAt(i++, new THREE.Matrix4().makeScale(w * FT, .4 * FT, d * FT).setPosition(at(x, y, f * 10 + 7.9)));
 outside.add(bulbs);
 function balconyLit(mat) {
@@ -513,7 +513,7 @@ function balconyLit(mat) {
         b.z -= level * 10.;
         bool there = level > .5 && level < ${FLOORS}.5 && (back ? b.x > -1.6 && b.x < 3.6 && b.y > 34.4 && b.y < 44.7 : b.x > -1.6 && b.x < 10.5 && b.y > -2.1 && b.y < 4.);
         if (there) {
-          vec3 l = (back ? vec3(1.7, 39.3, 7.7) : vec3(5.5, 1.9, 7.7)) - b, n = inverseTransformDirection(normal, viewMatrix);
+          vec3 l = (back ? vec3(1.7, 39.3, 7.7) : vec3(5., 1.9, 7.7)) - b, n = inverseTransformDirection(normal, viewMatrix);
           n = vec3(back ? n.x : n.x * side, -n.z, n.y);
           float d = length(l);
           totalEmissiveRadiance += (diffuseColor.rgb * .8 + .13) * vec3(1., .72, .42) * balcony * (.25 + max(0., dot(n, l / d))) * step(0., dot(n, l)) / (1. + d * d * .07);

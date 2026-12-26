@@ -44,6 +44,8 @@ Flat 101 चे 8 view: hall, kitchen, passage, bedroom 1, balcony, bedroom 2, a
 - [ ] Flat 102 actual flat शी जुळवणे (video किंवा photos लागतील)
 - [ ] 102 आणि 103 चे 360° photos, आणि demo मध्ये जोडणे
 - [x] Balcony बाहेरचा परिसर (अंदाजे)
+- [x] रात्री प्रत्येक balcony मध्ये light (फक्त 3D view मध्ये)
+- [ ] Building आणि परिसर final झाल्यावर सर्व 360° photos एकदाच render करणे
 - [ ] Building चे नाव, logo, contact number
 - [ ] Hosting आणि domain
 

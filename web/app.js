@@ -492,6 +492,35 @@ const lamps = [[at(W / 2, 16, 8), 34], [at(14, -40, 24), 60]].map(([p, power]) =
   outside.add(l);
   return l;
 });
+// A lamp above every balcony door. 21 real lights would be too slow on a phone, so the building's own materials work out
+// the light: floors repeat every 10 ft and flat 101 mirrors 102, which leaves two balconies to look at.
+const balcony = { value: 0 };                             // strength, 0 by day
+const bulbs = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), FLOORS * 3);
+for (let f = 1, i = 0; f <= FLOORS; f++) for (const [x, y, w, d] of [[5.5, 3.45, 1.3, .3], [W - 5.5, 3.45, 1.3, .3], [3.2, 39.3, .3, 1.3]])
+  bulbs.setMatrixAt(i++, new THREE.Matrix4().makeScale(w * FT, .4 * FT, d * FT).setPosition(at(x, y, f * 10 + 7.9)));
+outside.add(bulbs);
+function balconyLit(mat) {
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.balcony = balcony;
+    sh.vertexShader = "varying vec3 spot;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nspot = (modelMatrix * vec4(transformed, 1.)).xyz;");
+    sh.fragmentShader = "varying vec3 spot; uniform float balcony;\n" + sh.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+      if (balcony > 0.) {
+        vec3 b = vec3(spot.x, -spot.z, spot.y) / ${FT};                      // plan feet
+        float side = b.x > ${W / 2} ? -1. : 1.;
+        bool back = b.y > 20.;
+        if (!back) b.x = min(b.x, ${W} - b.x);
+        float level = floor((b.z + .02) / 10.);
+        b.z -= level * 10.;
+        bool there = level > .5 && level < ${FLOORS}.5 && (back ? b.x > -1.6 && b.x < 3.6 && b.y > 34.4 && b.y < 44.7 : b.x > -1.6 && b.x < 10.5 && b.y > -2.1 && b.y < 4.);
+        if (there) {
+          vec3 l = (back ? vec3(1.7, 39.3, 7.7) : vec3(5.5, 1.9, 7.7)) - b, n = inverseTransformDirection(normal, viewMatrix);
+          n = vec3(back ? n.x : n.x * side, -n.z, n.y);
+          float d = length(l);
+          totalEmissiveRadiance += (diffuseColor.rgb * .8 + .13) * vec3(1., .72, .42) * balcony * (.25 + max(0., dot(n, l / d))) * step(0., dot(n, l)) / (1. + d * d * .07);
+        }
+      }`);
+  };
+}
 const disc = (() => {
   const c = document.createElement("canvas"), g = c.getContext("2d");
   c.width = c.height = 128;
@@ -548,6 +577,8 @@ function setTime(hour) {
   shiny.forEach(([m, k]) => m.envMapIntensity = k * (1 - .88 * night));
   glow.forEach(([m, k]) => m.emissiveIntensity = night * k);
   lamps.forEach(l => l.intensity = l.power0 * night);
+  balcony.value = 2 * night;
+  bulbs.material.color.copy(mix(0xd8d6d0, 0xffe2b0, night)).multiplyScalar(1 + 1.5 * night);
   const m = Math.round(hour * 60) % 1440, hh = Math.floor(m / 60);
   $("time").textContent = `${(hh + 11) % 12 + 1}:${String(m % 60).padStart(2, "0")} ${hh < 12 ? "am" : "pm"}`;
   $("clock").value = hour;
@@ -680,6 +711,7 @@ new GLTFLoader().setRequestHeader({ "Cache-Control": "no-cache" }).load(file("bu
     }
     if (/^Floor_\d$/.test(o.name)) o.scale.y *= 1.001;       // 3 mm overlap closes hairline gaps between floors
     if (!o.isMesh) return;
+    if (o.material.name !== "Glass") balconyLit(o.material);
     o.castShadow = !o.material.transparent;
     o.receiveShadow = true;
   });

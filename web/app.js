@@ -500,10 +500,16 @@ for (let f = 1, i = 0; f <= FLOORS; f++) for (const [x, y, w, d] of [[5, 3.45, 1
   bulbs.setMatrixAt(i++, new THREE.Matrix4().makeScale(w * FT, .4 * FT, d * FT).setPosition(at(x, y, f * 10 + 7.9)));
 outside.add(bulbs);
 function balconyLit(mat) {
+  if (mat.name === "Balcony_Tile") mat.defines.ZIGZAG = "";      // black and cream tiles, sizes and colours as in the room photos
   mat.onBeforeCompile = sh => {
     sh.uniforms.balcony = balcony;
     sh.vertexShader = "varying vec3 spot;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nspot = (modelMatrix * vec4(transformed, 1.)).xyz;");
-    sh.fragmentShader = "varying vec3 spot; uniform float balcony;\n" + sh.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+    sh.fragmentShader = "varying vec3 spot; uniform float balcony;\n" + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+      #ifdef ZIGZAG
+        float turn = (abs(mod(spot.x, .15) - .075) - spot.z) / .085, soft = fwidth(turn);
+        float black = mix(clamp((.25 - abs(fract(turn) - .75)) / max(soft, .001) + .5, 0., 1.), .5, smoothstep(.35, .9, soft));      // plain grey from far away
+        diffuseColor.rgb = mix(vec3(.66, .63, .56), vec3(.035, .04, .045), black);
+      #endif`).replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
       if (balcony > 0.) {
         vec3 b = vec3(spot.x, -spot.z, spot.y) / ${FT};                      // plan feet
         float side = b.x > ${W / 2} ? -1. : 1.;
@@ -516,7 +522,7 @@ function balconyLit(mat) {
           vec3 l = (back ? vec3(1.7, 39.3, 7.7) : vec3(5., 1.9, 7.7)) - b, n = inverseTransformDirection(normal, viewMatrix);
           n = vec3(back ? n.x : n.x * side, -n.z, n.y);
           float d = length(l);
-          totalEmissiveRadiance += (diffuseColor.rgb * .8 + .13) * vec3(1., .72, .42) * balcony * (.25 + max(0., dot(n, l / d))) * step(0., dot(n, l)) / (1. + d * d * .07);
+          totalEmissiveRadiance += (diffuseColor.rgb * .8 + .03) * vec3(1., .72, .42) * balcony * (.25 + max(0., dot(n, l / d))) * step(0., dot(n, l)) / (1. + d * d * .07);
         }
       }`);
   };
@@ -577,7 +583,7 @@ function setTime(hour) {
   shiny.forEach(([m, k]) => m.envMapIntensity = k * (1 - .88 * night));
   glow.forEach(([m, k]) => m.emissiveIntensity = night * k);
   lamps.forEach(l => l.intensity = l.power0 * night);
-  balcony.value = 2 * night;
+  balcony.value = .95 * night;
   bulbs.material.color.copy(mix(0xd8d6d0, 0xffe2b0, night)).multiplyScalar(1 + 1.5 * night);
   const m = Math.round(hour * 60) % 1440, hh = Math.floor(m / 60);
   $("time").textContent = `${(hh + 11) % 12 + 1}:${String(m % 60).padStart(2, "0")} ${hh < 12 ? "am" : "pm"}`;

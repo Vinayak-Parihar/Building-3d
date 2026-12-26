@@ -16,11 +16,12 @@ const FLATS = {          // boxes: x0, y0, x1, y1 in plan feet, slightly outside
 };
 let floor = 1, flat = 1, room = null, rooms = {}, dirty = true;
 
-// phones and tablets: a light picture while it moves, the full one (sharp, with the blur) as soon as it rests
+// phones and tablets: fewer leaves and a smaller shadow picture. Sharpness and blur are the same moving or resting, so nothing jumps
 const LITE = matchMedia("(pointer: coarse)").matches || Math.min(screen.width, screen.height) < 600 || /[?&]lite\b/.test(location.search);
 const FINE = Math.min(devicePixelRatio, 2);
-let quick = Math.min(devicePixelRatio, 1.25);             // sharpness while moving; drops by itself on a slow phone
-const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: LITE });      // elsewhere edges are smoothed in the focus picture below
+let fine = LITE ? Math.min(FINE, 1.75) : FINE;            // sharpness of the outside view; a slow phone lowers it a step and remembers that
+if (LITE) try { fine = Math.min(fine, +localStorage.getItem("fine") || fine); } catch { /* storage is off */ }
+const renderer = new THREE.WebGLRenderer({ canvas, alpha: true });      // edges are smoothed in the focus picture below
 renderer.setPixelRatio(FINE);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = LITE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
@@ -263,10 +264,20 @@ const VEHICLES = [
   }
 
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  // phones: one mesh per 150 ft square, so squares outside the camera's view are not drawn at all
   const make = (geo, list, set, tagAt, mat = new THREE.MeshLambertMaterial()) => {
     geo.computeBoundingBox();
-    const mesh = new THREE.InstancedMesh(geo, mat, list.length);
-    list.forEach((d, i) => { const [p, c] = set(d); mesh.setMatrixAt(i, m.compose(p, q, s)); mesh.setColorAt(i, c);
+    const squares = new Map();
+    for (const d of list) {
+      const [p] = LITE ? set(d) : [], key = p ? Math.floor(p.x / FT / 150) + "," + Math.floor(p.z / FT / 150) : "";
+      if (!squares.has(key)) squares.set(key, []);
+      squares.get(key).push(d);
+    }
+    for (const part of squares.values()) fill(geo, part, set, tagAt, mat, list);
+  };
+  const fill = (geo, part, set, tagAt, mat, list) => {
+    const mesh = new THREE.InstancedMesh(geo, mat, part.length);
+    part.forEach((d, i) => { const [p, c] = set(d); mesh.setMatrixAt(i, m.compose(p, q, s)); mesh.setColorAt(i, c);
       const g = groups[d[tagAt]];
       if (!g) return;
       g.parts.push([mesh, i, p.y]);
@@ -882,7 +893,7 @@ function resize() {
 addEventListener("resize", resize);
 
 const v = new THREE.Vector3();
-let last = 0, drawn = 0, rest = false, slow = 0;           // rest: the full picture is still to be drawn
+let last = 0, drawn = 0, slow = 0, count = 0;
 const sharp = r => { if (renderer.getPixelRatio() !== r) renderer.setPixelRatio(r); };
 renderer.setAnimationLoop(now => {
   if (playing && !room) {                      // the whole day in about 20 seconds
@@ -891,20 +902,21 @@ renderer.setAnimationLoop(now => {
   }
   last = now;
   if (!room) orbit.update();
-  const still = LITE && !room && !dirty && rest && now - drawn > 160;
-  if (!dirty && !still) return;             // draw only when something changed: saves phone battery
-  if (LITE && !room && !still) {
-    slow = now - drawn > 200 ? 0 : slow * .9 + (now - drawn) * .1;          // average time per picture
-    if (slow > 32 && quick > .7) { quick = Math.max(.7, quick * .85); slow = 0; }
+  if (!dirty) return;                       // draw only when something changed: saves phone battery
+  if (LITE && !room && building) {          // average time per picture over a steady movement
+    if (now - drawn > 400) slow = count = 0;
+    else { slow += now - drawn; count++; }
+    if (count === 40) {
+      if (slow / count > 32 && fine > 1.2) { fine = Math.max(1.2, fine * .82); try { localStorage.setItem("fine", fine); } catch { /* storage is off */ } }
+      slow = count = 0;
+    }
   }
   drawn = now;
-  rest = !still;
   dirty = false;
   if (!room) {
     disc.position.copy(cam.position).addScaledVector(sunAt(+$("clock").value), 280);
     clearView();
-    if (LITE && shadowDue && !still && (!playing || now - shadowAt < 300)) { /* shadows follow when the picture rests */ }
-    else if (shadowDue && !still && now - shadowAt < 80) dirty = true;
+    if (shadowDue && now - shadowAt < (LITE ? 160 : 80)) dirty = true;
     else if (shadowDue) {
       renderer.shadowMap.needsUpdate = true;
       shadowDue = false;
@@ -912,8 +924,8 @@ renderer.setAnimationLoop(now => {
     }
     const f = cam.getWorldDirection(new THREE.Vector3());
     $("needle").style.transform = `rotate(${-Math.atan2(f.x, -f.z)}rad)`;
-    sharp(LITE && !still ? quick : FINE);
-    if (LITE && !still) renderer.render(outside, cam); else focus.render();
+    sharp(fine);
+    focus.render();
     return;
   }
   sharp(FINE);
@@ -940,3 +952,5 @@ fetch(file("rooms.json")).then(r => { if (!r.ok) throw r.status; return r.json()
   $("rooms").querySelectorAll("button").forEach(b => { b.textContent = j[b.dataset.r].name; b.onclick = () => location.hash = "tour-" + b.dataset.r; });
   route();
 }).catch(() => { $("enter").disabled = true; $("status").textContent = "The room list could not be loaded. Reload the page to try again."; });
+// keeps the files on the device, so the next visit opens fast
+if (location.protocol === "https:" && !window.FILES) navigator.serviceWorker?.register("sw.js").catch(() => {});

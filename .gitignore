@@ -1,0 +1,16 @@
+# Blender backups
+*.blend1
+# old render kit; flat_101_actual.blend with assets/ does the same
+render_kit/
+render_kit.zip
+# made again by make_single.py
+building_demo.zip
+__pycache__/
+# same pictures as in images/
+/bathroom.png
+/bedroom_1.png
+/bedroom_2.png
+/flat_102_top.png
+/hall.png
+/hall_tv.png
+/kitchen.png

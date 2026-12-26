@@ -1,0 +1,77 @@
+# Building 3D आणि Web Demo: काय केले, पुढे काय करायचे
+
+शेवटचा बदल: 26 डिसेंबर 2026
+
+## थोडक्यात
+
+- Ground (parking) + 7 मजले, प्रत्येक मजल्यावर 3 flats असलेल्या building चे 3D model तयार आहे.
+- Flat 101 चे interior site video बघून बनवले आहे. Flat 102 चे design interior तयार आहे. Flat 103 चे realistic interior बाकी आहे.
+- Web demo चालतो: building फिरवणे, flat निवडणे आणि flat 101 मध्ये 360° फिरणे.
+- Demo मधले सगळे 8 photos आता 4K (4096 px) आहेत. ते याच machine वर render केले. Bedroom 1 आणि 2 नव्या डांबरी रस्त्यासोबत परत render होत आहेत.
+
+## आतापर्यंत काय आणि कसे केले
+
+| # | काम | कसे केले | Files |
+|---|---|---|---|
+| 1 | Building model | Floor plan ची मापे Python script मध्ये टाकून Blender 4.5 LTS मध्ये. एक typical floor 7 वेळा वापरला आहे. Room sizes plan शी आपोआप तपासल्या जातात. | `building.py`, `building_v2.blend` |
+| 2 | Exterior | Building च्या photos वरून रंग, balcony, खिडक्या आणि तपकिरी frames | `front.png`, `left_side.png`, `right_side.png` |
+| 3 | Flat 102 interior | Poly Haven चे मोफत (CC0) furniture आणि textures, Cycles render | `interior.py`, `flat_102.blend`, `images/` |
+| 4 | Flat 101 interior | 102 चा mirror, मग site video बघून tiles, दरवाजे, ceiling, खिडक्या बदलल्या. Kitchen furniture आणि बाकी furniture नमुना म्हणून जोडले. | `flat_101_actual.py`, `flat_101_actual.blend`, `images/101_actual/` (10 images) |
+| 5 | Web demo | Three.js. Building GLB format मध्ये (सुमारे 0.5 MB), rooms साठी 360° photos | `web/`, `web_export.py`, `start_demo.bat` |
+| 6 | एकच file | `web/` मधले सगळे एका HTML मध्ये. Server किंवा internet लागत नाही. | `make_single.py`, `building_demo.html`, `building_demo.zip` |
+| 7 | परिसर | शेजारची घरे, झाडे, डांबरी रस्ता, footpath. जागा आणि उंची photos व satellite वरून **अंदाजे**. तोच परिसर rooms च्या खिडकीबाहेर दिसतो. | `web/app.js`, `outside/` |
+| 8 | Cars आणि bikes | स्वतः बनवलेले models, कोणत्याही company चे नाहीत | `vehicles.py`, `web/vehicles.glb` |
+| 9 | Demo मधल्या सोयी | सूर्यप्रकाश (सकाळ ते रात्र), parking, Hide button, floor plan चा map, building वर focus | `web/` |
+| 10 | Render kit | दुसऱ्या machine वर 4K photos बनवण्यासाठी. Textures आत pack केल्या आहेत. | `render_kit/` |
+
+Flat 101 चे 8 view: hall, kitchen, passage, bedroom 1, balcony, bedroom 2, attached toilet, common toilet.
+
+## पुढे काय करायचे
+
+### 1. 4K photos (झाले)
+
+परत render करायचे असल्यास खालच्या commands वापरा. एका room ला साधारण 15 मिनिटे लागतात (graphics card नसलेल्या PC वर).
+
+### 2. Final demo तपासणे
+
+- [ ] सगळ्या 8 rooms मध्ये photos स्पष्ट दिसतात का
+- [ ] दुसऱ्या PC वर `building_demo.html` उघडते का
+- [ ] खऱ्या phone वर चालते का (आतापर्यंत फक्त phone च्या आकारात तपासले आहे)
+
+### 3. पूर्ण website साठी बाकी काम
+
+- [ ] Flat 103 चे realistic interior
+- [ ] Flat 102 actual flat शी जुळवणे (video किंवा photos लागतील)
+- [ ] 102 आणि 103 चे 360° photos, आणि demo मध्ये जोडणे
+- [x] Balcony बाहेरचा परिसर (अंदाजे)
+- [ ] Building चे नाव, logo, contact number
+- [ ] Hosting आणि domain
+
+### 4. ठरवायच्या गोष्टी
+
+- शेवटचा मजला बाकी मजल्यांसारखाच आहे का? सध्या सगळे 7 सारखे धरले आहेत.
+- Website कोणासाठी आहे: customers की फक्त दाखवण्यासाठी?
+- आधीची website किंवा domain आहे का?
+- नाव आणि contact number public दाखवायचे का?
+
+## लक्षात ठेवा
+
+- Furniture **फक्त नमुना** आहे. Site video मधला flat रिकामा आहे.
+- Room sizes plan प्रमाणे आहेत. खिडक्या, counter, मजल्याची उंची, भिंतीची जाडी आणि parking चे columns **अंदाजे** आहेत.
+- Video मध्ये flat number दिसत नाही. खोल्यांच्या दिशेवरून तो 101 चा धरला आहे.
+- `assets` folder हलवू नका, नाहीतर `.blend` files मधल्या textures दिसणार नाहीत. (`render_kit` ला त्याची गरज नाही; तो जुना kit आहे, म्हणून GitHub वर नाही.)
+
+## उपयोगी commands
+
+`building-3d` folder मधून चालवा. `blender` च्या जागी `blender.exe` चा पूर्ण path द्या.
+
+| काम | Command |
+|---|---|
+| Demo चालवणे | `start_demo.bat` (Python लागतो) |
+| एक HTML आणि ZIP परत बनवणे | `py make_single.py` |
+| Flat 101 परत बनवणे | `blender -b --python flat_101_actual.py` |
+| Building परत web साठी काढणे | `blender -b building_v2.blend --python web_export.py -- building` |
+| 360° photos, बाहेरच्या परिसरासोबत | `blender -b flat_101_actual.blend --python outside/outside.py -- pano 4096 12 all` (एकच room: `all` च्या जागी `balcony`) |
+| `web/app.js` मधला परिसर बदलल्यावर | `node outside/dump.mjs`, मग वरची command |
+| Cars आणि bikes परत बनवणे | `blender -b --factory-startup --python vehicles.py` |
+| Furniture आणि textures परत download | `py fetch_assets.py` |

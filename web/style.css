@@ -1,0 +1,97 @@
+:root { --cream: #f6ecd9; --ink: #2a140c; --brown: #9c4a1c; --line: #dcc7a6; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; overflow: hidden; font: 16px/1.5 "Segoe UI", Roboto, "Helvetica Neue", sans-serif; color: var(--ink);
+  background: linear-gradient(#5f97cc, #cfe2ee 70%); }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+#view:active { cursor: grabbing; }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; border-radius: 8px; min-height: 44px; padding: 8px 14px; background: #fff; }
+:focus-visible { outline: 3px solid #1665b8; outline-offset: 2px; }
+#view:focus-visible { outline-offset: -3px; }
+p { margin: 0; }
+.small { font-size: 13px; }
+
+#panel { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px);
+  padding: 10px; border-radius: 16px; background: var(--cream); box-shadow: 0 8px 30px #2a140c59; display: flex; align-items: center; gap: 14px; }
+#floors, #flats { display: flex; gap: 6px; }
+#floors button { width: 44px; padding: 0; font-weight: 600; }
+#floors [data-f="0"] { width: auto; padding: 0 14px; }
+#parking { padding: 0 12px; font-size: 14px; }
+#parking b { font-size: 18px; margin-right: 6px; }
+#flats button { display: flex; align-items: baseline; gap: 8px; font-size: 13px; white-space: nowrap; }
+#flats b { font-size: 18px; line-height: 1.2; }
+#floors button, #flats button { border: 1px solid var(--line); }
+#floors [aria-pressed=true], #flats [aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
+#enter { background: var(--brown); color: #fff; font-weight: 600; min-width: 190px; }
+#enter:disabled { background: var(--line); color: #5b4333; cursor: default; }
+#note { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); width: max-content; max-width: 100%;
+  padding: 4px 12px; border-radius: 8px; background: var(--ink); color: #fff; text-align: center; }
+#note:empty { display: none; }
+
+#sunbar { position: fixed; left: 50%; top: 16px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px);
+  padding: 8px 10px; border-radius: 16px; background: var(--cream); box-shadow: 0 8px 30px #2a140c59; display: flex; align-items: center; gap: 14px; }
+#times, #day { display: flex; align-items: center; gap: 6px; }
+#day { gap: 12px; }
+#times button { border: 1px solid var(--line); }
+#times [aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
+#play { background: var(--brown); color: #fff; font-weight: 600; width: 68px; }
+#clock { width: 220px; height: 44px; margin: 0; accent-color: var(--brown); cursor: pointer; }
+#time { width: 72px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#compass { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: #fff; }
+#needle { position: relative; display: block; width: 100%; height: 100%; }
+#needle b { position: absolute; left: 0; right: 0; top: 1px; text-align: center; font-size: 13px; line-height: 16px; }
+#needle i { position: absolute; left: 50%; top: 17px; margin-left: -5px; border: solid transparent; border-width: 0 5px 18px; border-bottom-color: var(--brown); }
+
+#bars { position: fixed; top: 24px; right: 16px; background: var(--cream); font-weight: 600; box-shadow: 0 8px 30px #2a140c59; }
+.bare #sunbar, .bare #panel, .bare #map, .bare #tourfoot { display: none; }
+
+#tourbar { position: fixed; top: 16px; left: 16px; display: flex; align-items: center; gap: 14px; }
+#tourbar strong { color: #fff; font-size: 22px; text-shadow: 0 1px 6px #000a; }
+#map { position: fixed; top: 84px; right: 16px; width: 200px; border-radius: 16px; background: var(--cream); box-shadow: 0 8px 30px #2a140c59; }
+#map polygon { fill: #fff; stroke: var(--ink); stroke-width: .42; stroke-linejoin: round; cursor: pointer; }
+#map polygon:hover { fill: #ecd9b8; }
+#map polygon.here { fill: #e9b98c; }
+#map .door { stroke: #fff; stroke-width: .62; }
+#map text { font-size: 1.4px; font-weight: 600; text-anchor: middle; fill: var(--ink); pointer-events: none; }
+#map #me { pointer-events: none; }
+#map #me path { fill: var(--brown); opacity: .45; }
+#map #me circle { fill: var(--brown); stroke: #fff; stroke-width: .25; }
+#tourfoot { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px);
+  padding: 10px; border-radius: 16px; background: var(--cream); box-shadow: 0 8px 30px #2a140c59; }
+#tourfoot p { padding: 6px 4px 0; text-align: center; }
+#roomrow { display: flex; align-items: center; gap: 14px; }
+#rooms { display: flex; gap: 6px; overflow-x: auto; flex: 1; min-width: 0; }
+#rooms button { flex: none; border: 1px solid var(--line); }
+#rooms :focus-visible { outline-offset: -3px; }
+#rooms [aria-current=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
+#planbtn { flex: none; border: 1px solid var(--brown); font-weight: 600; }
+#planbtn[aria-pressed=true] { background: var(--brown); color: #fff; }
+#spots button { position: fixed; left: 0; top: 0; background: #fffffff0; font-weight: 600; white-space: nowrap; box-shadow: 0 2px 10px #0006; will-change: transform; }
+#spots button::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 9px;
+  border: solid var(--brown); border-width: 3px 3px 0 0; transform: rotate(-45deg) translate(-2px, 1px); }
+#fade { position: fixed; inset: 0; background: #1d0f0a; opacity: 0; pointer-events: none; transition: opacity .25s; }
+#fade.on { opacity: 1; }
+#status { position: fixed; top: 80px; right: 16px; max-width: 320px; padding: 8px 14px; border-radius: 8px; background: var(--ink); color: #fff; }
+#status:empty { display: none; }
+
+@media (max-width: 1080px) {
+  #panel { left: 12px; right: 12px; bottom: 12px; transform: none; width: auto; flex-direction: column; align-items: stretch; gap: 8px; }
+  #floors button { flex: 1; width: auto; min-width: 0; }
+  #floors [data-f="0"] { flex: 2; padding: 0 6px; }
+  #parking { padding: 4px 6px; text-align: center; }
+  #flats button { flex: 1; min-width: 0; padding: 6px 4px; flex-direction: column; align-items: center; gap: 0; }
+  #sunbar { left: 12px; right: 12px; top: 12px; transform: none; width: auto; flex-direction: column; align-items: stretch; gap: 6px; }
+  #times button { flex: 1; min-width: 0; padding: 6px 4px; font-size: 14px; }
+  #clock { flex: 1; width: 0; min-width: 0; }
+  #bars { top: 132px; right: 12px; }
+  .bare #bars, .tour #bars { top: 12px; }
+  #status { top: 186px; }
+  #tourbar strong { font-size: 18px; }
+}
+@media (max-width: 640px) {
+  #tourbar { top: 12px; left: 12px; gap: 10px; }
+  #tourbar strong { font-size: 16px; line-height: 1.2; max-width: calc(100vw - 260px); }
+  #map { top: 68px; right: 12px; width: 150px; }
+}
+@media (prefers-reduced-motion: reduce) { #fade { transition: none; } }

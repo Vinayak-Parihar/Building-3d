@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Building walkthrough demo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports": {"three": "./lib/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="3D view. Drag to look around."></canvas>
+<div id="spots"></div>
+<div id="fade"></div>
+
+<section id="sunbar" aria-label="Sunlight by time of day">
+  <div id="times" role="group" aria-label="Time of day">
+    <button type="button" data-h="8">Morning</button>
+    <button type="button" data-h="12.5">Noon</button>
+    <button type="button" data-h="17.5">Evening</button>
+    <button type="button" data-h="20">Night</button>
+  </div>
+  <div id="day">
+    <button id="play" type="button">Play</button>
+    <input id="clock" type="range" min="0" max="24" step="0.0166667" value="15" autocomplete="off" aria-label="Time">
+    <output id="time" for="clock"></output>
+    <span id="compass" role="img" aria-label="Compass"><span id="needle"><i></i><b>N</b></span></span>
+  </div>
+</section>
+
+<aside id="panel" aria-label="Choose a flat">
+  <div id="floors" role="group" aria-label="Floor"></div>
+  <div id="flats" role="group" aria-label="Flat"></div>
+  <p id="parking" hidden><b>Covered parking</b> Ground floor. Vehicles are for representation.</p>
+  <button id="enter" type="button">Look inside flat 101</button>
+  <p id="note" class="small"></p>
+</aside>
+
+<button id="bars" type="button" aria-label="Hide the floating bars">Hide</button>
+
+<header id="tourbar" hidden>
+  <button id="back" type="button">Back to building</button>
+  <strong id="room"></strong>
+</header>
+<svg id="map" role="img" viewBox="21.2 -35.4 23.4 37.9" hidden></svg>
+<footer id="tourfoot" hidden>
+  <div id="roomrow">
+    <nav id="rooms" aria-label="Rooms"></nav>
+    <button id="planbtn" type="button" aria-pressed="true" aria-controls="map">Map</button>
+  </div>
+  <p class="small">Drag to look around. Computer-generated view. Furniture is for representation only; sizes are approximate.</p>
+</footer>
+
+<p id="status" role="status">Loading the building…</p>
+<script>
+if (location.protocol === "file:") document.getElementById("status").textContent = "Please open this demo with start_demo.bat. It cannot run by opening index.html directly.";
+</script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

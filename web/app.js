@@ -16,10 +16,14 @@ const FLATS = {          // boxes: x0, y0, x1, y1 in plan feet, slightly outside
 };
 let floor = 1, flat = 1, room = null, rooms = {}, dirty = true;
 
-const renderer = new THREE.WebGLRenderer({ canvas, alpha: true });      // edges are smoothed in the focus picture below
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+// phones and tablets: a light picture while it moves, the full one (sharp, with the blur) as soon as it rests
+const LITE = matchMedia("(pointer: coarse)").matches || Math.min(screen.width, screen.height) < 600 || /[?&]lite\b/.test(location.search);
+const FINE = Math.min(devicePixelRatio, 2);
+let quick = Math.min(devicePixelRatio, 1.25);             // sharpness while moving; drops by itself on a slow phone
+const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: LITE });      // elsewhere edges are smoothed in the focus picture below
+renderer.setPixelRatio(FINE);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = LITE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
@@ -41,7 +45,7 @@ const sun = new THREE.DirectionalLight(0xfff0d8, 3.4);
 sun.position.copy(at(-162, -264, 220));
 sun.target.position.copy(orbit.target);
 sun.castShadow = true;
-sun.shadow.mapSize.setScalar(Math.min(4096, renderer.capabilities.maxTextureSize));
+sun.shadow.mapSize.setScalar(Math.min(LITE ? 2048 : 4096, renderer.capabilities.maxTextureSize));
 Object.assign(sun.shadow.camera, { left: -62, right: 62, top: 50, bottom: -50, near: 5, far: 230 });
 sun.shadow.normalBias = .04;
 outside.add(sun, sun.target);
@@ -300,7 +304,7 @@ const VEHICLES = [
     return [a.add(b).multiplyScalar(.5), col.set(0x6a5644)];
   }, 7);
   // dark core of each clump, so the sky does not show through the leaves
-  make(new THREE.IcosahedronGeometry(1, 1), leaves, ([x, y, z, r, c]) => {
+  make(new THREE.IcosahedronGeometry(1, LITE ? 0 : 1), leaves, ([x, y, z, r, c]) => {
     q.setFromAxisAngle(up, x * 7 + y);
     s.set(r * .6 * FT, r * .46 * FT, r * .6 * FT);
     return [at(x, y, z), col.copy(c).multiplyScalar(.36)];
@@ -328,7 +332,8 @@ const VEHICLES = [
         c.clone().multiplyScalar((1.02 + .38 * v) * rnd(.88, 1.12)), t]);
     }
   }
-  make(new THREE.PlaneGeometry(1, 1), cards, ([x, y, z, r, dx, dy, dz, a, c]) => {
+  // phones get half the leaves, each a little larger
+  make(new THREE.PlaneGeometry(1, 1), LITE ? cards.filter((c, i) => i % 2).map(c => c.map((v, k) => k === 3 ? v * 1.3 : v)) : cards, ([x, y, z, r, dx, dy, dz, a, c]) => {
     q.setFromUnitVectors(front, dir.set(dx, dz, -dy).normalize()).multiply(roll.setFromAxisAngle(front, a));
     s.set(r * FT, r * FT, 1);
     return [at(x, y, z), c];
@@ -393,8 +398,14 @@ function blocks({ min, max }, a, b) {                    // does the line a-b pa
 }
 function setHidden(g, hide) {
   g.hidden = hide;
+  const spans = new Map();                               // send only the changed part to the graphics chip
   for (const [mesh, i, y] of g.parts) {                  // moved far below the ground, out of sight
     mesh.instanceMatrix.array[i * 16 + 13] = hide ? y - 5000 : y;
+    const s = spans.get(mesh);
+    if (s) { s[0] = Math.min(s[0], i); s[1] = Math.max(s[1], i); } else spans.set(mesh, [i, i]);
+  }
+  for (const [mesh, [a, b]] of spans) {
+    mesh.instanceMatrix.addUpdateRange(a * 16, (b - a + 1) * 16);
     mesh.instanceMatrix.needsUpdate = true;
   }
 }
@@ -531,7 +542,7 @@ function setTime(hour) {
   $("clock").value = hour;
   $("clock").setAttribute("aria-valuetext", $("time").textContent);
   $("times").querySelectorAll("button").forEach(e => e.setAttribute("aria-pressed", Math.abs(e.dataset.h - hour) < .05));
-  sun.shadow.normalBias = .04 + .11 * Math.max(0, 1 - Math.max(0, h) / 25);      // low light would stripe the walls
+  sun.shadow.normalBias = (LITE ? .1 : .04) + .11 * Math.max(0, 1 - Math.max(0, h) / 25);      // low light would stripe the walls
   shadowDue = dirty = true;
 }
 let playing = 0;                                          // hour shown while the day plays, 0 = stopped
@@ -758,7 +769,10 @@ async function go(name) {
   $("fade").classList.remove("on");
   show(true);
   $("rooms").querySelector("[aria-current=true]").scrollIntoView({ block: "nearest", inline: "center" });
-  Object.keys(r.links).forEach(n => texture(n).catch(() => {}));      // next rooms open at once
+  if (LITE) {                                            // a decoded photo takes 32 MB: a phone keeps this one and only downloads the next
+    for (const n of [...cache.keys()]) if (n !== name) { cache.get(n).then(t => t.dispose()).catch(() => {}); cache.delete(n); }
+    Object.keys(r.links).forEach(n => fetch(file(`pano/${n}.jpg`)).then(r => r.blob()).catch(() => {}));
+  } else Object.keys(r.links).forEach(n => texture(n).catch(() => {}));      // next rooms open at once
 }
 
 // small floor plan of flat 101: north is up, the wedge shows where you are looking. Wall lines from building.py, in plan feet of flat 102
@@ -868,7 +882,8 @@ function resize() {
 addEventListener("resize", resize);
 
 const v = new THREE.Vector3();
-let last = 0;
+let last = 0, drawn = 0, rest = false, slow = 0;           // rest: the full picture is still to be drawn
+const sharp = r => { if (renderer.getPixelRatio() !== r) renderer.setPixelRatio(r); };
 renderer.setAnimationLoop(now => {
   if (playing && !room) {                      // the whole day in about 20 seconds
     playing += Math.min(.1, (now - last) / 1000) * .8;
@@ -876,12 +891,20 @@ renderer.setAnimationLoop(now => {
   }
   last = now;
   if (!room) orbit.update();
-  if (!dirty) return;                       // draw only when something changed: saves phone battery
+  const still = LITE && !room && !dirty && rest && now - drawn > 160;
+  if (!dirty && !still) return;             // draw only when something changed: saves phone battery
+  if (LITE && !room && !still) {
+    slow = now - drawn > 200 ? 0 : slow * .9 + (now - drawn) * .1;          // average time per picture
+    if (slow > 32 && quick > .7) { quick = Math.max(.7, quick * .85); slow = 0; }
+  }
+  drawn = now;
+  rest = !still;
   dirty = false;
   if (!room) {
     disc.position.copy(cam.position).addScaledVector(sunAt(+$("clock").value), 280);
     clearView();
-    if (shadowDue && now - shadowAt < 80) dirty = true;
+    if (LITE && shadowDue && !still && (!playing || now - shadowAt < 300)) { /* shadows follow when the picture rests */ }
+    else if (shadowDue && !still && now - shadowAt < 80) dirty = true;
     else if (shadowDue) {
       renderer.shadowMap.needsUpdate = true;
       shadowDue = false;
@@ -889,9 +912,11 @@ renderer.setAnimationLoop(now => {
     }
     const f = cam.getWorldDirection(new THREE.Vector3());
     $("needle").style.transform = `rotate(${-Math.atan2(f.x, -f.z)}rad)`;
-    focus.render();
+    sharp(LITE && !still ? quick : FINE);
+    if (LITE && !still) renderer.render(outside, cam); else focus.render();
     return;
   }
+  sharp(FINE);
   eye.rotation.set(pitch, -yaw, 0, "YXZ");
   $("me").setAttribute("transform", `translate(${W - rooms[room].eye[0]} ${-rooms[room].eye[1]}) rotate(${yaw * 180 / Math.PI})`);
   eye.updateMatrixWorld();

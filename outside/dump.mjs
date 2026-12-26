@@ -8,7 +8,7 @@ if (a < 0 || b < 0) throw "neighbourhood not found in app.js";
 const ctx = new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true });
 const document = { createElement: () => ({ getContext: () => ctx }) };
 const FT = .3048, W = 43.875, at = (x, y, z) => new THREE.Vector3(x * FT, z * FT, -y * FT), outside = { add() {} };
-const { hood, VEHICLES, ROAD, FOOTPATH } = new Function("THREE", "document", "FT", "W", "at", "outside", src.slice(a, b) + "\nreturn { hood, VEHICLES, ROAD, FOOTPATH };")(THREE, document, FT, W, at, outside);
+const { hood, VEHICLES, ROAD, FOOTPATH } = new Function("THREE", "document", "FT", "W", "at", "outside", "LITE", src.slice(a, b) + "\nreturn { hood, VEHICLES, ROAD, FOOTPATH };")(THREE, document, FT, W, at, outside, false);
 const out = [];
 for (const m of hood.children) {
   if (!m.isInstancedMesh) continue;

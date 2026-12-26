@@ -73,5 +73,6 @@ Flat 101 चे 8 view: hall, kitchen, passage, bedroom 1, balcony, bedroom 2, a
 | Building परत web साठी काढणे | `blender -b building_v2.blend --python web_export.py -- building` |
 | 360° photos, बाहेरच्या परिसरासोबत | `blender -b flat_101_actual.blend --python outside/outside.py -- pano 4096 12 all` (एकच room: `all` च्या जागी `balcony`) |
 | `web/app.js` मधला परिसर बदलल्यावर | `node outside/dump.mjs`, मग वरची command |
+| Website (GitHub Pages) update करणे, commit केल्यावर | `git push origin main`, मग `git subtree push --prefix web origin gh-pages` |
 | Cars आणि bikes परत बनवणे | `blender -b --factory-startup --python vehicles.py` |
 | Furniture आणि textures परत download | `py fetch_assets.py` |

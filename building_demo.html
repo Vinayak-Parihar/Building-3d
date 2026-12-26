@@ -716,13 +716,85 @@ const disc = (() => {
   outside.add(s);
   return s;
 })();
+// Clouds: five shapes made here, 66 copies around the horizon, each with its own size and speed. One draw call.
+// They drift and slowly change while the day plays, and stand still otherwise.
+const clouds = (() => {
+  let seed = 23;
+  const rnd = (a = 0, b = 1) => { seed = seed * 16807 % 2147483647; return a + (b - a) * seed / 2147483647; };
+  const KINDS = 5, w = 192, h = 96, c = document.createElement("canvas"), g = c.getContext("2d");
+  c.width = w; c.height = h * KINDS;
+  const grid = Float32Array.from({ length: 4096 }, () => rnd());
+  const noise = (x, y) => {                               // smooth random values on a 64 x 64 grid
+    const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
+    const at = (m, n) => grid[(m & 63) + (n & 63) * 64];
+    return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b;
+  };
+  for (let k = 0; k < KINDS; k++) {
+    const puffs = Array.from({ length: 14 }, () => { const x = rnd(-.7, .7), r = rnd(.17, .32) * (1.15 - Math.abs(x)); return [x, rnd(-.02, .3) * (1 - Math.abs(x) * 1.3) + r * .55, r]; });
+    const pic = g.createImageData(w, h), thick = new Float32Array(w * h);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const x = i / w * 2 - 1, y = .78 - j / h;             // y = 0 is the flat base
+      const n = noise(i * .07 + k * 9, j * .07) * .5 + noise(i * .16, j * .16 + k * 7) * .3 + noise(i * .36 + k * 5, j * .36) * .25 - .52;
+      let d = 0;
+      for (const [a, b, q] of puffs) d += Math.max(0, 1 - ((x - a) ** 2 + (y - b) ** 2 * 1.5) / (q * q)) ** 2;
+      const edge = Math.min(1, (1 - Math.abs(x)) * 6, j / 8, (h - j) / 8);
+      thick[i + j * w] = Math.max(0, Math.min(d, 1.6) + n * 1.7 - Math.max(0, .06 - y) * 6) * edge * Math.min(1, d * 8);
+    }
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const o = i + j * w, t = thick[o], over = thick[i + Math.max(0, j - 9) * w] + thick[i + Math.max(0, j - 18) * w];
+      const a = Math.min(1, Math.max(0, (t - .04) / 1.05));
+      pic.data[o * 4] = 255 * Math.max(0, Math.min(1, 1.06 - over * .27 + (t - thick[Math.min(w - 1, i + 3) + j * w]) * .5));      // light from above
+      pic.data[o * 4 + 3] = 255 * a * a * (3 - 2 * a);
+    }
+    g.putImageData(pic, 0, k * h);
+  }
+  const map = new THREE.CanvasTexture(c);
+  map.premultiplyAlpha = false;
+  const geo = new THREE.InstancedBufferGeometry(), quad = new THREE.PlaneGeometry(1, 1), N = 66, place = [], kind = [];
+  geo.index = quad.index;
+  geo.setAttribute("position", quad.attributes.position);
+  geo.setAttribute("uv", quad.attributes.uv);
+  for (let i = 0; i < N; i++) {
+    const up = i < 50 ? rnd(.02, .18) : rnd(.18, .6);     // most of them low, where the camera looks
+    place.push((i + rnd(-.4, .4)) * 2.4, up, rnd(.16, .34) * (.7 + up * 1.6), rnd(.012, .05));      // direction, height, width, speed
+    if (i < 5) place.splice(-4, 3, ...[[4.17, .05, .17], [4.44, .028, .15], [4.33, .074, .13], [3.9, .06, .2], [4.7, .04, .22]][i]);       // these are in the opening view
+    kind.push(i % KINDS, i % 2 ? 1 : -1, rnd(0, 6.28), rnd(.65, 1));                               // shape, mirrored, phase, strength
+  }
+  geo.setAttribute("place", new THREE.InstancedBufferAttribute(new Float32Array(place), 4));
+  geo.setAttribute("kind", new THREE.InstancedBufferAttribute(new Float32Array(kind), 4));
+  const u = { map: { value: map }, drift: { value: 0 }, age: { value: 0 }, lit: { value: new THREE.Color() }, under: { value: new THREE.Color() }, strength: { value: 1 } };
+  const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
+    vertexShader: `attribute vec4 place, kind; uniform float drift, age; varying vec2 p; varying float a;
+      void main(){
+        float t = place.x + place.w * drift, e = place.y + .012 * sin(age * .35 + kind.z);
+        vec3 d = normalize(vec3(cos(t), e, sin(t))), r = vec3(-sin(t), 0., cos(t)), v = cross(d, r) * -1.;
+        vec2 size = place.z * vec2(1. + .16 * sin(age * .5 + kind.z), .5 + .09 * sin(age * .7 + kind.z * 2.));
+        p = vec2(position.x * kind.y + .5, (${KINDS - 1}. - kind.x + uv.y) / ${KINDS}.);
+        a = kind.w * (.78 + .22 * sin(age * .45 + kind.z * 3.));
+        if (v.y < 0.) v = -v;
+        gl_Position = projectionMatrix * viewMatrix * vec4(cameraPosition + (d + r * position.x * size.x + v * (position.y + .2) * size.y) * 300., 1.);
+      }`,
+    fragmentShader: `uniform sampler2D map; uniform vec3 lit, under; uniform float strength; varying vec2 p; varying float a;
+      void main(){ vec4 c = texture2D(map, p); gl_FragColor = vec4(mix(under, lit, c.r), c.a * a * strength); }`,
+  }));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -4;                                  // behind everything but the sun
+  disc.renderOrder = -5;
+  outside.add(mesh);
+  let wind = 1;
+  return {
+    turn() { wind = Math.random() < .5 ? -1 : 1; },       // every Play picks a direction
+    move(seconds) { u.age.value += seconds; u.drift.value += seconds * wind; },
+    paint(lit, under, strength) { u.lit.value.copy(lit).convertLinearToSRGB(); u.under.value.copy(under).convertLinearToSRGB(); u.strength.value = strength; },
+  };
+})();
 // looks at sun heights of -14, -5, 0, 9 and 28 degrees; values between are blended
 const LOOK = [
-  { h: -14, top: 0x060b1c, low: 0x18223d, sun: 0x9fb6ea, power: .55, sky: 0x4a5c92, fill: .62, land: 0x242b3c },
-  { h: -5, top: 0x1d2c57, low: 0x8a6272, sun: 0x9fb6ea, power: .1, sky: 0x7f84ab, fill: .8, land: 0x4e4b58 },
-  { h: 0, top: 0x44659c, low: 0xf2a765, sun: 0xff8440, power: 1.2, sky: 0xdcc0b4, fill: 1.6, land: 0xbfa88e },
-  { h: 9, top: 0x568ac4, low: 0xf4d6ac, sun: 0xffbe78, power: 3, sky: 0xe8e4e2, fill: 2.2, land: 0xf4e8d0 },
-  { h: 28, top: 0x5f97cc, low: 0xcfe2ee, sun: 0xfff0d8, power: 3.4, sky: 0xdcecff, fill: 2.1, land: 0xffffff },
+  { h: -14, cloud: 0x323d5e, under: 0x131a30, thick: .5, top: 0x060b1c, low: 0x18223d, sun: 0x9fb6ea, power: .55, sky: 0x4a5c92, fill: .62, land: 0x242b3c },
+  { h: -5, cloud: 0xb58a98, under: 0x3f456c, thick: .75, top: 0x1d2c57, low: 0x8a6272, sun: 0x9fb6ea, power: .1, sky: 0x7f84ab, fill: .8, land: 0x4e4b58 },
+  { h: 0, cloud: 0xffcb9c, under: 0xa8748c, thick: .9, top: 0x44659c, low: 0xf2a765, sun: 0xff8440, power: 1.2, sky: 0xdcc0b4, fill: 1.6, land: 0xbfa88e },
+  { h: 9, cloud: 0xfff1de, under: 0xc6b6b8, thick: .95, top: 0x568ac4, low: 0xf4d6ac, sun: 0xffbe78, power: 3, sky: 0xe8e4e2, fill: 2.2, land: 0xf4e8d0 },
+  { h: 28, cloud: 0xffffff, under: 0xbccbdb, thick: 1, top: 0x5f97cc, low: 0xcfe2ee, sun: 0xfff0d8, power: 3.4, sky: 0xdcecff, fill: 2.1, land: 0xffffff },
 ];
 const sunDir = new THREE.Vector3();
 let shadowDue = false, shadowAt = -1e9;                   // while the time changes, shadows follow about 12 times a second
@@ -744,6 +816,7 @@ function setTime(hour) {
   const night = Math.max(0, Math.min(1, (3 - h) / 8)), css = c => "#" + c.getHexString();
   document.body.style.background = `linear-gradient(${css(mix(a.top, b.top, t))}, ${css(mix(a.low, b.low, t))} 70%)`;
   focus.sky(mix(a.top, b.top, t), mix(a.low, b.low, t));
+  clouds.paint(mix(a.cloud, b.cloud, t), mix(a.under, b.under, t), a.thick + (b.thick - a.thick) * t);
   disc.visible = h > -3;
   disc.position.copy(d);
   disc.material.color.copy(mix(a.sun, b.sun, t));
@@ -778,7 +851,7 @@ function play(on) {
 }
 $("clock").oninput = e => { play(false); setTime(+e.target.value); };
 $("times").onclick = e => { const x = e.target.closest("button"); if (x) { play(false); setTime(+x.dataset.h); } };
-$("play").onclick = () => play(!playing);
+$("play").onclick = () => { if (!playing) clouds.turn(); play(!playing); };
 
 const mark = new THREE.Group();
 // the chosen flat glows: whatever is drawn there gets brighter and warmer, with no colour laid over it
@@ -1113,6 +1186,7 @@ const sharp = r => { if (renderer.getPixelRatio() !== r) renderer.setPixelRatio(
 renderer.setAnimationLoop(now => {
   if (playing && !room) {                      // the whole day in about 20 seconds
     playing += Math.min(.1, (now - last) / 1000) * .8;
+    clouds.move(Math.min(.1, (now - last) / 1000));
     if (playing >= 21) { play(false); setTime(21); } else setTime(playing);
   }
   last = now;

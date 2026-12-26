@@ -270,14 +270,14 @@ def elevation_half(b):
     b.box("white", WIN_A, y0, zh, CX, -o, zh + w)
     b.box("white", WIN_B, y0, zl, WIN_B + w, -o, zh)
     b.box("brown", WIN_B + w, -o - .25, zl, CX, -o, zh)
-    b.box("white", -o - .35, 5, GROUND_H, -o - .02, 5.33, roof)   # rain water pipe, stops above the parking
+    b.box("white", -o - .35, 5, GROUND_H, -o - .02, 5.33, roof - FLOOR_H - SLAB)   # drain pipe, from the 7th floor slab to above the parking
 
 
 def elevation_back(b):
-    """Drain pipes on the back wall, from the ground to just above the parapet."""
-    y, roof = Y6 + OUT / 2, GROUND_H + FLOORS * FLOOR_H
+    """Drain pipes on the back wall, from above the parking to the joint at the 7th floor level."""
+    y, top = Y6 + OUT / 2, GROUND_H + (FLOORS - 1) * FLOOR_H + 1.35
     for x, q in BACK_PIPES:
-        b.box("concrete", x - q, y + .05, 0, x + q, y + .05 + 2 * q, roof + 4.2)
+        b.box("concrete", x - q, y + .05, GROUND_H - SLAB, x + q, y + .05 + 2 * q, top)
         for n in range(FLOORS):                        # joint at every floor
             z = GROUND_H + n * FLOOR_H + 1
             b.box("concrete", x - q - .06, y, z, x + q + .06, y + .11 + 2 * q, z + .35)
@@ -576,11 +576,57 @@ def terrace(b):
     wall(b, "y", XSE, Y4, YS, INN, [("win", 36.5, 40.5)], top=8)
     wall(b, "y", XST - 4, Y4, YS, INN, [("door", 37, 40)], top=8)
     b.box("wall", XST - 4.8, Y4 - .8, 8, XSE + .8, YS + .8, 8.4)
-    # lift machine room and water tanks
-    b.box("wall", XL, YD, 0, XR, YLIFT, 7)
-    for x in (6, 12):
-        b.box("wall", x, 47, 0, x + 5, 52, 1.5)
-        b.box("dark", x + .3, 47.3, 1.5, x + 4.7, 51.7, 6)
+    roof_tank(b)
+
+
+def bar(b, mat, p, q, t=.12):
+    """Straight square bar between two points, for sloping hand rails along y."""
+    v, f = b.data.setdefault(mat, ([], []))
+    n, h = len(v), t / 2
+    v += [((x + dx) * FT, y * FT, (z + dz) * FT) for x, y, z in (p, q)
+          for dx, dz in ((-h, -h), (h, -h), (h, h), (-h, h))]
+    f += [tuple(n + i for i in c) for c in (
+        (0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0))]
+
+
+def roof_tank(b):
+    """Concrete water tank on the stair headroom, and the open stair that goes up to it.
+
+    Place taken from the satellite photo; sizes are ASSUMED.
+    """
+    top, n, run = 8.4, 14, .85                   # headroom roof, risers, tread
+    x0, x1, y1 = XR + .3, XR + 3.5, Y4 - .8      # stair, up to the edge of the headroom roof
+    y0, rise = y1 - (n - 1) * run, top / n
+    for i in range(n - 1):
+        z = (i + 1) * rise
+        b.box("concrete", x0, y0 + i * run, max(0, z - 1.1), x1, y0 + (i + 1) * run, z)
+    for x in (x0 + .1, x1 - .1):                 # sloping rails on both sides
+        for h in (1.6, 3):
+            bar(b, "frame", (x, y0 + run / 2, rise + h), (x, y1, top + h))
+        for i in range(0, n - 1, 3):
+            y, z = y0 + (i + .5) * run, (i + 1) * rise
+            b.box("frame", x - .06, y - .06, z, x + .06, y + .06, z + 3)
+    # the tank stands on the east part, the west part stays free to walk
+    a0, a1, c0, c1 = x1 + .9, XSE + .4, Y4 - .4, YS + .4
+    b.box("concrete", a0, c0, top, a1, c1, top + 4.8)
+    b.box("concrete", a0 - .3, c0 - .3, top + 4.8, a1 + .3, c1 + .3, top + 5.2)
+    for x in (a0 + 1.2, a1 - 3.2):               # two manholes with covers
+        b.box("concrete", x, c0 + 1.2, top + 5.2, x + 2, c0 + 3.2, top + 5.5)
+        b.box("dark", x + .1, c0 + 1.3, top + 5.5, x + 1.9, c0 + 3.1, top + 5.6)
+    for y in (c0 + 3.6, c0 + 5):                 # ladder to the top of the tank
+        b.box("frame", a0 - .55, y - .05, top, a0 - .45, y + .05, top + 6.6)
+    for i in range(6):
+        b.box("frame", a0 - .55, c0 + 3.6, top + .7 + i * .85, a0 - .45, c0 + 5, top + .78 + i * .85)
+    b.box("white", a1, c1 - 1.2, 0, a1 + .3, c1 - .9, top + .9)                         # outlet pipe
+    # rails round the free part of the headroom roof
+    w0, s0, n0 = XST - 4.7, Y4 - .7, YS + .7
+    for h in (1.6, 3):
+        b.box("frame", w0 - .06, s0, top + h - .06, w0 + .06, n0, top + h + .06)
+        b.box("frame", w0, s0 - .06, top + h - .06, x0 + .1, s0 + .06, top + h + .06)
+        b.box("frame", w0, n0 - .06, top + h - .06, a0, n0 + .06, top + h + .06)
+    posts = [(w0, s0 + k * (n0 - s0) / 3) for k in range(4)] + [(x0 + .1, s0), ((w0 + a0) / 2, n0), (a0 - .1, n0)]
+    for x, y in posts:
+        b.box("frame", x - .06, y - .06, top, x + .06, y + .06, top + 3)
 
 
 # ------------------------------------------------------------------- scenes

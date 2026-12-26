@@ -79,7 +79,7 @@ def make_materials():
         "floor": grey, "parquet": grey, "balcony": zig,
         "tile": tile_mat("Toilet_Floor", .6, .6, (.10, .10, .105), (.05, .05, .05), .4),
         "frame": new_mat("Aluminium_White", (.74, .74, .73), .35),
-        "clad": new_mat("Balcony_Wall", (.82, .81, .78), .8),
+        "clad": new_mat("Balcony_Wall", (.07, .035, .025), .6),       # dark brown, as on the building
     })
     q = math.pi / 2
     P.update({

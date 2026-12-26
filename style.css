@@ -12,39 +12,47 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; border-radiu
 p { margin: 0; }
 .small { font-size: 13px; }
 
-#panel { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px);
-  padding: 10px; border-radius: 16px; background: var(--cream); box-shadow: 0 8px 30px #2a140c59; display: flex; align-items: center; gap: 14px; }
-#floors, #flats { display: flex; gap: 6px; }
-#floors button { width: 44px; padding: 0; font-weight: 600; }
-#floors [data-f="0"] { width: auto; padding: 0 14px; }
-#parking { padding: 0 12px; font-size: 14px; }
-#parking b { font-size: 18px; margin-right: 6px; }
-#flats button { display: flex; align-items: baseline; gap: 8px; font-size: 13px; white-space: nowrap; }
-#flats b { font-size: 18px; line-height: 1.2; }
-#floors button, #flats button { border: 1px solid var(--line); }
-#floors [aria-pressed=true], #flats [aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
-#enter { background: var(--brown); color: #fff; font-weight: 600; min-width: 190px; }
+/* the three bars stand side by side at the bottom */
+#dock { position: fixed; left: 0; right: 0; bottom: 16px; width: max-content; max-width: calc(100vw - 24px); margin: 0 auto;
+  display: flex; gap: 10px; pointer-events: none; }
+#dock > * { pointer-events: auto; }
+#sunbar, #panel { padding: 8px; border-radius: 16px; background: var(--cream); box-shadow: 0 8px 30px #2a140c59; display: flex; align-items: center; gap: 12px; }
+#sunbar { flex: 1 1 auto; min-width: 0; }
+#panel { flex: none; }
+#floors, #flats, #times { display: flex; gap: 5px; }
+#floors button, #times button, #play { flex: none; width: 44px; padding: 0; font-weight: 600; }
+#floors button, #flats button, #times button { border: 1px solid var(--line); }
+#floors [data-f="0"] { font-size: 20px; font-weight: 800; }
+#floors [aria-pressed=true], #flats [aria-pressed=true], #times [aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
+
+/* parking hides the flats but keeps their place, so the bars do not jump */
+#pick { position: relative; display: flex; gap: 12px; }
+#pick > [hidden] { display: flex !important; visibility: hidden; }
+#parking { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+#flats button { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px 9px; font-size: 12px; line-height: 1.25; white-space: nowrap; }
+#flats b { font-size: 17px; }
+#enter { background: var(--brown); color: #fff; font-weight: 600; }
 #enter:disabled { background: var(--line); color: #5b4333; cursor: default; }
 #note { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); width: max-content; max-width: 100%;
   padding: 4px 12px; border-radius: 8px; background: var(--ink); color: #fff; text-align: center; }
 #note:empty { display: none; }
 
-#sunbar { position: fixed; left: 50%; top: 16px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px);
-  padding: 8px 10px; border-radius: 16px; background: var(--cream); box-shadow: 0 8px 30px #2a140c59; display: flex; align-items: center; gap: 14px; }
-#times, #day { display: flex; align-items: center; gap: 6px; }
-#day { gap: 12px; }
-#times button { border: 1px solid var(--line); }
-#times [aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
-#play { background: var(--brown); color: #fff; font-weight: 600; width: 68px; }
-#clock { width: 220px; height: 44px; margin: 0; accent-color: var(--brown); cursor: pointer; }
-#time { width: 72px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#times svg { display: block; width: 24px; height: 24px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#day { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+#play { background: var(--brown); }
+#play::before { content: ""; display: block; width: 16px; height: 18px; margin: auto; background: #fff; clip-path: polygon(8% 0, 100% 50%, 8% 100%); }
+#play.on::before { height: 16px; clip-path: none; border-radius: 2px; }
+#clock { flex: 1 1 150px; width: 150px; min-width: 60px; height: 44px; margin: 0; accent-color: var(--brown); cursor: pointer; }
+#time { flex: none; width: 70px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #compass { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: #fff; }
 #needle { position: relative; display: block; width: 100%; height: 100%; }
 #needle b { position: absolute; left: 0; right: 0; top: 1px; text-align: center; font-size: 13px; line-height: 16px; }
 #needle i { position: absolute; left: 50%; top: 17px; margin-left: -5px; border: solid transparent; border-width: 0 5px 18px; border-bottom-color: var(--brown); }
 
-#bars { position: fixed; top: 24px; right: 16px; background: var(--cream); font-weight: 600; box-shadow: 0 8px 30px #2a140c59; }
-.bare #sunbar, .bare #panel, .bare #map, .bare #tourfoot { display: none; }
+#bars { flex: none; width: 68px; padding: 8px 0; border-radius: 16px; background: var(--cream); font-weight: 600; box-shadow: 0 8px 30px #2a140c59; }
+.tour #bars { position: fixed; top: 16px; right: 16px; border-radius: 8px; }
+.bare #sunbar, .bare #panel, .bare #note { visibility: hidden; }   /* the Show button stays where Hide was */
+.bare #map, .bare #tourfoot, .tour #note { display: none; }
 
 #tourbar { position: fixed; top: 16px; left: 16px; display: flex; align-items: center; gap: 14px; }
 #tourbar strong { color: #fff; font-size: 22px; text-shadow: 0 1px 6px #000a; }
@@ -72,22 +80,27 @@ p { margin: 0; }
   border: solid var(--brown); border-width: 3px 3px 0 0; transform: rotate(-45deg) translate(-2px, 1px); }
 #fade { position: fixed; inset: 0; background: #1d0f0a; opacity: 0; pointer-events: none; transition: opacity .25s; }
 #fade.on { opacity: 1; }
-#status { position: fixed; top: 80px; right: 16px; max-width: 320px; padding: 8px 14px; border-radius: 8px; background: var(--ink); color: #fff; }
+#status { position: fixed; top: 16px; right: 16px; max-width: 320px; padding: 8px 14px; border-radius: 8px; background: var(--ink); color: #fff; }
+.tour #status { top: 80px; }
 #status:empty { display: none; }
 
-@media (max-width: 1080px) {
-  #panel { left: 12px; right: 12px; bottom: 12px; transform: none; width: auto; flex-direction: column; align-items: stretch; gap: 8px; }
-  #floors button { flex: 1; width: auto; min-width: 0; }
-  #floors [data-f="0"] { flex: 2; padding: 0 6px; }
-  #parking { padding: 4px 6px; text-align: center; }
-  #flats button { flex: 1; min-width: 0; padding: 6px 4px; flex-direction: column; align-items: center; gap: 0; }
-  #sunbar { left: 12px; right: 12px; top: 12px; transform: none; width: auto; flex-direction: column; align-items: stretch; gap: 6px; }
-  #times button { flex: 1; min-width: 0; padding: 6px 4px; font-size: 14px; }
-  #clock { flex: 1; width: 0; min-width: 0; }
-  #bars { top: 132px; right: 12px; }
-  .bare #bars, .tour #bars { top: 12px; }
-  #status { top: 186px; }
+@media (max-width: 1320px) {               /* too narrow for one line: time and Hide above, flats below */
+  #dock { display: grid; grid-template-columns: 1fr auto; gap: 8px; bottom: 12px; }
+  #panel { grid-column: 1 / -1; grid-row: 2; }
+  .tour #bars { top: 12px; right: 12px; }
+}
+@media (max-width: 760px) {
+  #dock { width: auto; left: 12px; right: 12px; max-width: none; }
+  #sunbar { flex-wrap: wrap; gap: 6px 8px; }
+  #times { flex: 1; }
+  #day { order: 1; flex: 1 0 100%; }
+  #panel { flex-direction: column; align-items: stretch; gap: 6px; }
+  #floors button, #times button { flex: 1; width: auto; min-width: 0; }
+  #pick { gap: 6px; }
+  #flats { flex: 1; min-width: 0; }
+  #flats button { flex: 1; min-width: 0; padding: 2px; }
   #tourbar strong { font-size: 18px; }
+  .bare #bars { align-self: end; }          /* a small Show button, not a tall one */
 }
 @media (max-width: 640px) {
   #tourbar { top: 12px; left: 12px; gap: 10px; }

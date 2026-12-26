@@ -670,7 +670,9 @@ let playing = 0;                                          // hour shown while th
 function play(on) {
   const h = +$("clock").value;
   playing = on ? (h < 5.5 || h > 20.9 ? 5.5 : h) : 0;    // at night, start from the next sunrise
-  $("play").textContent = on ? "Stop" : "Play";
+  $("play").classList.toggle("on", !!on);
+  $("play").title = on ? "Stop" : "Play the day";
+  $("play").setAttribute("aria-label", $("play").title);
 }
 $("clock").oninput = e => { play(false); setTime(+e.target.value); };
 $("times").onclick = e => { const x = e.target.closest("button"); if (x) { play(false); setTime(+x.dataset.h); } };
@@ -708,13 +710,15 @@ function select(f, n) {
   $("flats").hidden = $("enter").hidden = !f;
   $("parking").hidden = !!f;
   $("enter").disabled = n !== 1;
-  $("enter").textContent = n === 1 ? "Look inside flat 101" : "Inside view not ready";
+  $("enter").title = n === 1 ? "Look inside flat 101" : "Inside view not ready";
+  $("enter").setAttribute("aria-label", $("enter").title);
   if (!f !== !was) { resize(); frame(SIDES[n]); }                 // go down to the parking, or back up
-  $("note").textContent = n === 1 && f > 1 ? `The typical floor plan repeats, so ${f}01 is shown with the inside of flat 101.` : "";
+  $("note").textContent = !f ? "Vehicles are for representation." : n !== 1 ? `The inside view of flat ${f}0${n} is not ready.`
+    : f > 1 ? `The typical floor plan repeats, so ${f}01 is shown with the inside of flat 101.` : "";
   dirty = true;
 }
-$("floors").innerHTML = `<button type="button" data-f="0">Parking</button>` + Array.from({ length: FLOORS }, (_, i) => `<button type="button" data-f="${i + 1}" aria-label="Floor ${i + 1}">${i + 1}</button>`).join("");
-$("flats").innerHTML = Object.entries(FLATS).map(([n, f]) => `<button type="button" data-n="${n}"><b></b>${f.area} sq ft</button>`).join("");
+$("floors").innerHTML = `<button type="button" data-f="0" aria-label="Parking" title="Parking">P</button>` + Array.from({ length: FLOORS }, (_, i) => `<button type="button" data-f="${i + 1}" aria-label="Floor ${i + 1}">${i + 1}</button>`).join("");
+$("flats").innerHTML = Object.entries(FLATS).map(([n, f]) => `<button type="button" data-n="${n}"><b></b><span>${f.area} sq ft</span></button>`).join("");
 $("floors").onclick = e => { const b = e.target.closest("button"); if (b) select(+b.dataset.f, flat); };
 $("flats").onclick = e => {
   const b = e.target.closest("button");
@@ -725,10 +729,9 @@ $("flats").onclick = e => {
 };
 $("enter").onclick = () => location.hash = "tour-hall";
 
-// height at the bottom of the screen taken by the floating panel
-const above = () => bare() ? 0 : $("sunbar").getBoundingClientRect().bottom;
+// height at the bottom of the screen taken by the floating bars
 const bare = () => document.body.classList.contains("bare");       // both bars hidden for a clear view
-const covered = () => bare() ? 0 : innerHeight - $("panel").getBoundingClientRect().top;
+const covered = () => bare() ? 0 : innerHeight - $("dock").getBoundingClientRect().top;
 
 function frame([x, z] = [.45, 1]) {
   orbit.target.copy(floor ? TARGET : LOW);
@@ -740,7 +743,7 @@ function frame([x, z] = [.45, 1]) {
   }
   // far enough for the whole building (about 28 m x 22 m) to fit above the panel
   const f = innerHeight / 2 / Math.tan(cam.fov * Math.PI / 360);
-  const w = innerWidth, h = innerHeight - covered() - above();
+  const w = innerWidth, h = innerHeight - covered() - 16;
   const far = Math.min(orbit.maxDistance, 1.1 * f * Math.max(28 / h, 22 / w) + 8);
   const d = new THREE.Vector3(x, .24, z).normalize().multiplyScalar(far);
   cam.position.copy(orbit.target).add(d);
@@ -996,7 +999,7 @@ function resize() {
   eye.aspect = cam.aspect = w / h;
   eye.fov = w < h ? 85 : 72;
   // centre the building in the part of the screen the panel leaves free
-  if (!$("panel").hidden) cam.setViewOffset(w, h, 0, (covered() - above()) / 2, w, h);
+  if (!$("panel").hidden) cam.setViewOffset(w, h, 0, covered() / 2, w, h);
   eye.updateProjectionMatrix();
   cam.updateProjectionMatrix();
   dirty = true;

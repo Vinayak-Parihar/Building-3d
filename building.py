@@ -322,7 +322,7 @@ def flat_south(b):
     b.box("balcony", 0, 0, 0, X1, Y1, .03)
     for y0, y1 in SIDE_WIN:
         railing(b, "y", -OUT / 2 - .1, y0 - .1, y1 + .1, base=FRENCH[0], top=3.4)
-    # white inner walls of the balcony, as in flat_101_actual.py
+    # dark cladding on the inside of the balcony
     f, h = Y1 - OUT / 2, FLOOR_H - SLAB
     b.box("clad", -OUT / 2, f - .05, 0, BAL_DOOR[1], f, h)
     b.box("clad", BAL_DOOR[2], f - .05, 0, X1 - INN / 2, f, h)
@@ -336,7 +336,7 @@ def flat_south(b):
 def flat_103(b):
     """Flat 103 (865 sqft), north side."""
     o = OUT / 2
-    wall(b, "x", Y6, XA, XF, OUT, BACK_WINS, frame="dark_frame")
+    wall(b, "x", Y6, XA, XF, OUT, BACK_WINS, frame="clad")
     for _, s, e in BACK_WINS:                          # small concrete chajja over each opening
         b.box("wall", s - .4, Y6 + o, HEAD + .1, e + .4, Y6 + o + 1, HEAD + .35)
     wall(b, "y", XA, Y5, Y6, OUT, [("win", 47, 51.5)], ext=(INN / 2, 0))
@@ -747,8 +747,7 @@ def materials():
         "glass": material("Glass", (.12, .17, .2), .05, alpha=.55),
         "frame": material("Window_Frame", (.85, .85, .85), .4),
         "brown": material("Elevation_Brown", (.31, .13, .042), .75),
-        "clad": material("Balcony_Wall", (.82, .81, .78), .8),
-        "dark_frame": material("Dark_Frame", (.07, .035, .025), .6),
+        "clad": material("Balcony_Cladding", (.07, .035, .025), .6),
         "concrete": material("Concrete", (.3, .3, .3), .9),
         "soil": material("Soil", (.3, .2, .12), 1),
         "metal": material("Steel", (.6, .6, .62), .3, metal=.8),

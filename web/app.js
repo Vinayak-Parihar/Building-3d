@@ -522,7 +522,7 @@ function balconyLit(mat) {
           vec3 l = (back ? vec3(1.7, 39.3, 7.7) : vec3(5., 1.9, 7.7)) - b, n = inverseTransformDirection(normal, viewMatrix);
           n = vec3(back ? n.x : n.x * side, -n.z, n.y);
           float d = length(l);
-          totalEmissiveRadiance += (diffuseColor.rgb * .8 + .03) * vec3(1., .72, .42) * balcony * (.25 + max(0., dot(n, l / d))) * step(0., dot(n, l)) / (1. + d * d * .07);
+          totalEmissiveRadiance += (diffuseColor.rgb * .8 + .13) * vec3(1., .72, .42) * balcony * (.25 + max(0., dot(n, l / d))) * step(0., dot(n, l)) / (1. + d * d * .07);
         }
       }`);
   };
@@ -583,7 +583,7 @@ function setTime(hour) {
   shiny.forEach(([m, k]) => m.envMapIntensity = k * (1 - .88 * night));
   glow.forEach(([m, k]) => m.emissiveIntensity = night * k);
   lamps.forEach(l => l.intensity = l.power0 * night);
-  balcony.value = .95 * night;
+  balcony.value = 2 * night;
   bulbs.material.color.copy(mix(0xd8d6d0, 0xffe2b0, night)).multiplyScalar(1 + 1.5 * night);
   const m = Math.round(hour * 60) % 1440, hh = Math.floor(m / 60);
   $("time").textContent = `${(hh + 11) % 12 + 1}:${String(m % 60).padStart(2, "0")} ${hh < 12 ? "am" : "pm"}`;

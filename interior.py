@@ -20,6 +20,8 @@ sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
 import building as B  # noqa: E402
 
+B.BAL_DOOR = ("slide", 3, 8)             # the design flats keep their sliding door
+
 FT = B.FT
 ASSETS = os.path.join(HERE, "assets")
 CEIL = B.FLOOR_H - B.SLAB            # 9.5 ft clear height

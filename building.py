@@ -34,7 +34,7 @@ RAIL_H = 3.6         # ASSUMED
 FRENCH = (0.6, 7.6)  # hall / kitchen side openings, estimated from site photos
 WIN_A, WIN_B = 14.6, 18.2  # front bedroom window, estimated from site photo
 SIDE_WIN = ((16.9, 22.3), (25.8, 31.4))   # kitchen and hall openings along y
-BAL_DOOR = ("slide", 3, 8)               # bedroom to balcony
+BAL_DOOR = ("grill", 3.3, 6.7)           # bedroom to balcony, white steel double door as in flat_101_actual.py
 WASH_WALL = True                         # stub wall between kitchen and wash area
 BAND = 1.0           # projecting brown slab edge, estimated from site photos
 FT = 0.3048
@@ -136,18 +136,19 @@ def wall(b, axis, at, a0, a1, t=INN, openings=(), ext=None, top=FLOOR_H - SLAB,
          frame="frame"):
     """Straight wall at `at`, running a0..a1 along `axis`.
 
-    openings: (kind, start, end), kind = door | slide | win | vent | bvent | french | gap
+    openings: (kind, start, end), kind = door | grill | slide | win | vent | bvent | french | gap
     """
     ext = t / 2 if ext is None else ext
     e0, e1 = ext if isinstance(ext, tuple) else (ext, ext)
 
-    def seg(mat, s, e, z0, z1, th):
+    def seg(mat, s, e, z0, z1, th, off=0):
         if e - s < 1e-6 or z1 - z0 < 1e-6:
             return
+        c = at + off
         if axis == "x":
-            b.box(mat, s, at - th / 2, z0, e, at + th / 2, z1)
+            b.box(mat, s, c - th / 2, z0, e, c + th / 2, z1)
         else:
-            b.box(mat, at - th / 2, s, z0, at + th / 2, e, z1)
+            b.box(mat, c - th / 2, s, z0, c + th / 2, e, z1)
 
     pos = a0 - e0
     for kind, s, e in sorted(openings, key=lambda o: o[1]):
@@ -161,6 +162,18 @@ def wall(b, axis, at, a0, a1, t=INN, openings=(), ext=None, top=FLOOR_H - SLAB,
             for q0, q1 in ((s, s + fr), (e - fr, e)):
                 seg(frame, q0, q1, lo, hi, t * 0.9)
             seg(frame, s + fr, e - fr, hi - fr, hi, t * 0.9)
+        if kind == "grill":          # two glazed steel leaves with flat bars, near the outer (west / south) face
+            out, mid = .16 - t / 2, (s + e) / 2
+            for q0, q1 in ((s + .17, mid - .02), (mid + .02, e - .17)):
+                for r0, r1, z0, z1 in ((q0, q0 + .15, .08, 6.83), (q1 - .15, q1, .08, 6.83), (q0 + .15, q1 - .15, .08, .3),
+                                       (q0 + .15, q1 - .15, 3.0, 3.35), (q0 + .15, q1 - .15, 6.63, 6.83)):
+                    seg(frame, r0, r1, z0, z1, .1, out)
+                seg("glass", q0 + .15, q1 - .15, .3, 3.0, .02, out)
+                seg("glass", q0 + .15, q1 - .15, 3.35, 6.63, .02, out)
+                for k in range(14):
+                    z = .55 + k * .44
+                    if not 2.85 < z < 3.5:
+                        seg(frame, q0 + .15, q1 - .15, z, z + .05, .03, out - .035)
         if kind in ("win", "slide", "vent", "bvent", "french"):
             mid = (s + e) / 2
             seg(frame, mid - .07, mid + .07, lo, hi - .15, .15)
@@ -331,7 +344,7 @@ def flat_103(b):
     # balcony 1.0 m
     wall(b, "x", Y5, 0, XB, INN, ext=(0, INN / 2))
     railing(b, "y", 0, Y4 + INN / 2, Y5 - INN / 2)
-    wall(b, "y", XBAL, Y4, Y5, OUT, [("slide", 36.3, 42.3)], ext=0)
+    wall(b, "y", XBAL, Y4, Y5, OUT, [("grill", 36.3, 42.3)], ext=0)
     # bed 11x9 + toilet 4'x5'8"
     wall(b, "y", XB, Y5, Y6, INN, [("door", 45, 47.8), ("door", 48.4, 50.9)], ext=0)
     wall(b, "x", YT1, XB, XC)

@@ -38,6 +38,7 @@ app = swap(app, "./lib/controls/OrbitControls.js", "orbit")
 rooms = json.loads(read("rooms.json"))
 files = {"building.glb": uri(read("building.glb"), "model/gltf-binary"),
          "vehicles.glb": uri(read("vehicles.glb"), "model/gltf-binary"),
+         "map.json": uri(read("map.json"), "application/json"),
          "rooms.json": uri(read("rooms.json"), "application/json")}
 for flat in rooms:
     if flat[0] != "_":

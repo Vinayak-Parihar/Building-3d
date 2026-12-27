@@ -1,7 +1,7 @@
 // Keeps the demo's files on the device. The page and its code are asked from the server first, so changes show at once.
 // The 3D models, room photos and library open from the device and are refreshed in the background for the next visit.
 const NAME = "building-3d";
-const CORE = ["./", "style.css", "app.js", "rooms.json", "building.glb", "vehicles.glb", "lib/three.module.min.js",
+const CORE = ["./", "style.css", "app.js", "rooms.json", "map.json", "building.glb", "vehicles.glb", "lib/three.module.min.js",
   "lib/loaders/GLTFLoader.js", "lib/controls/OrbitControls.js", "lib/utils/BufferGeometryUtils.js"];      // room photos are kept as they are opened
 self.addEventListener("install", e => {
   self.skipWaiting();

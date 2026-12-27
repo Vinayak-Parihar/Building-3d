@@ -24,6 +24,7 @@
 | 7 | परिसर | शेजारची घरे, झाडे, डांबरी रस्ता, footpath. जागा आणि उंची photos व satellite वरून **अंदाजे**. तोच परिसर rooms च्या खिडकीबाहेर दिसतो. | `web/app.js`, `outside/` |
 | 8 | Cars आणि bikes | स्वतः बनवलेले models, कोणत्याही company चे नाहीत | `vehicles.py`, `web/vehicles.glb` |
 | 9 | Demo मधल्या सोयी | सूर्यप्रकाश (सकाळ ते रात्र), parking, Hide button, floor plan चा map, building वर focus | `web/` |
+| 11 | Location map | वर उजवीकडे location चे बटण. खरे रस्ते आणि जवळच्या 4 ठिकाणांपासूनचा (Hotel Jatra, Bali Mandir, Amrutdham, K.K. Wagh College) गाडीचा मार्ग (OpenStreetMap; नकाशावरचे श्रेय काढू नका). Google Maps चे बटण user च्या current location पासून building चे directions उघडते. | `location_map.py`, `web/map.json` |
 | 10 | Render kit | दुसऱ्या machine वर 4K photos बनवण्यासाठी. Textures आत pack केल्या आहेत. | `render_kit/` |
 
 Flat 101 चे 8 view: hall, kitchen, passage, bedroom 1, balcony, bedroom 2, attached toilet, common toilet.
@@ -78,6 +79,7 @@ Flat 101 चे 8 view: hall, kitchen, passage, bedroom 1, balcony, bedroom 2, a
 | Building परत web साठी काढणे | `blender -b building_v2.blend --python web_export.py -- building` |
 | 360° photos, बाहेरच्या परिसरासोबत | `blender -b flat_101_actual.blend --python outside/outside.py -- pano 4096 12 all` (एकच room: `all` च्या जागी `balcony`) |
 | सगळे 50 photos, दिवस आणि रात्र (थांबल्यास तिथूनच पुढे चालू होते) | `py outside/render_all.py <blender.exe चा path> <log साठी folder>` |
+| Location map परत बनवणे (internet लागतो) | `py location_map.py` |
 | `web/app.js` मधला परिसर बदलल्यावर | `node outside/dump.mjs`, मग वरची command |
 | Website (GitHub Pages) update करणे, commit केल्यावर | `git push origin main`, मग `git subtree push --prefix web origin gh-pages` |
 | Cars आणि bikes परत बनवणे | `blender -b --factory-startup --python vehicles.py` |

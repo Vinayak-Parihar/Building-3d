@@ -26,7 +26,7 @@
 | 9 | Demo मधल्या सोयी | सूर्यप्रकाश (सकाळ ते रात्र), parking, Hide button, floor plan चा map, building वर focus | `web/` |
 | 11 | Location map | वर उजवीकडे location चे बटण. खरे रस्ते आणि जवळच्या 4 ठिकाणांपासूनचा (Hotel Jatra, Bali Mandir, Amrutdham, K.K. Wagh College) गाडीचा मार्ग (OpenStreetMap; नकाशावरचे श्रेय काढू नका). Google Maps चे बटण user च्या current location पासून building चे directions उघडते. | `location_map.py`, `web/map.json` |
 | 12 | उघडताना animation, खिडक्यांच्या काचा | Page उघडल्यावर आधी parking, मग मजला 1 ते 7, terrace आणि शेवटी गाड्या. काचेत आकाश व परिसराचे (अंदाजे) reflection, मागे पडदे; toilet ची काच धूसर. | `web/app.js` (`startRise`, `park`, `realGlass`) |
-| 13 | Flat मध्ये उडत जाणे, camera view, रात्रीचे दिवे | "Inside" दाबल्यावर camera निवडलेल्या flat च्या hall पर्यंत जातो (पुन्हा दाबले की लगेच आत). वर उजवीकडच्या camera बटणाने building भोवती फेरी; view ला हात लावला की थांबते. संध्याकाळी दिवे एक एक करून लागतात. | `web/app.js` (`enter`, `drone`, `setLights`) |
+| 13 | Flat मध्ये उडत जाणे, camera view, रात्रीचे दिवे | "Inside" दाबल्यावर camera निवडलेल्या flat च्या hall पर्यंत जातो (पुन्हा दाबले की लगेच आत). वर उजवीकडच्या camera बटणाने building भोवती फेरी; view ला हात लावला की थांबते. Zoom केल्यावर camera निवडलेल्या मजल्याकडे जातो. संध्याकाळी दिवे एक एक करून लागतात. | `web/app.js` (`enter`, `drone`, `setLights`) |
 | 14 | रस्त्यावरचे दिवे | विजेच्या खांबांवर दिवे; उजेड फक्त रस्त्यावर, building वर नाही. रात्री मधूनच एखादा दिवा लुकलुकतो किंवा काही सेकंद बंद पडतो. | `web/app.js` (`street`, `streetLight`) |
 | 10 | Render kit | दुसऱ्या machine वर 4K photos बनवण्यासाठी. Textures आत pack केल्या आहेत. | `render_kit/` |
 
@@ -49,19 +49,50 @@ Flat 101 चे 8 view: hall, kitchen, passage, bedroom 1, balcony, bedroom 2, a
 - [x] Flat 103 चे realistic interior
 - [x] Flat 102 ला 101 चेच खरे finishing दिले: `flat_102_actual.blend` (`flat_101_actual.py -- --flat 102`)
 - [x] 102 आणि 103 चे 360° tour demo मध्ये जोडले (`web/pano/102/`, `web/pano/103/`)
-- [ ] W, A, S, D ने चालत फिरण्याचा tour (नंतरचे feature)
 - [x] Balcony बाहेरचा परिसर (अंदाजे)
 - [x] रात्री प्रत्येक balcony मध्ये light (फक्त 3D view मध्ये)
 - [x] Building आणि परिसर final झाल्यावर सर्व 360° photos एकदाच render केले
-- [ ] Building चे नाव, logo, contact number
 - [ ] Hosting आणि domain
 
-### 4. ठरवायच्या गोष्टी
+### 4. Admin side (नंतर करायचे)
+
+Code न बदलता admin page वरून बदलता येतील अशा गोष्टी. सध्या यातले काहीही बनवलेले नाही.
+
+| Feature | Customer ला काय दिसेल | Admin काय बदलू शकेल |
+|---|---|---|
+| WhatsApp आणि Call button | निवडलेल्या flat च्या नावासह तयार message | Number, message चा मजकूर, button चालू / बंद |
+| Flat ची स्थिती | Available / Booked / Sold चा रंग, buttons वर आणि building वर | प्रत्येक flat ची स्थिती |
+| नाव आणि logo | Page चे title, map वरचे नाव, link share केल्यावर दिसणारा photo | नाव, logo, share चा photo, MahaRERA number |
+| Flat ची माहिती | Carpet area, room sizes, किंमत (दाखवायची असल्यास), floor plan PDF | सर्व माहिती, PDF, किंमत दाखवायची की नाही |
+| भाषा | Marathi / English button | दोन्ही भाषांतला मजकूर, सुरुवातीची भाषा |
+| पहिल्यांदा येणाऱ्याला मदत | "फिरवा, zoom करा, flat निवडा" असा छोटा message, एकदाच | मजकूर, चालू / बंद |
+| Location map | जवळची ठिकाणे | ठिकाणांची यादी. नवीन ठिकाणाचा रस्ता `location_map.py` ने परत काढावा लागतो |
+| दृश्याच्या सोयी | उघडतानाचे animation, camera view, street lamps चे flicker | प्रत्येक सोय चालू / बंद |
+
+यासाठी लागणाऱ्या गोष्टी:
+
+- [ ] Admin login: फक्त परवानगी असलेल्या व्यक्तीसाठी
+- [ ] माहिती साठवण्यासाठी database आणि backend. GitHub Pages फक्त तयार files दाखवते, त्यामुळे हा भाग वेगळ्या service वर लागेल. कोणती service, ते ठरवायचे आहे.
+- [ ] Logo, photo आणि PDF upload करण्याची जागा
+- [ ] Database बंद असला तरी building दिसत राहावी, म्हणून शेवटची माहिती website सोबत ठेवणे
+- [ ] Password आणि keys GitHub वर टाकायचे नाहीत; repo public आहे
+
+### 5. इतर features (नंतर करायचे)
+
+- [ ] Share button: जो flat किंवा room पाहत आहोत त्याची direct link
+- [ ] मजला उघडून दाखवणे: वरचे मजले उचलून आतला flat वरून पाहणे
+- [ ] W, A, S, D ने चालत फिरण्याचा tour
+- [ ] रस्त्यावर चालत्या गाड्या, हलणारी झाडे, पक्षी, पाऊस, आवाज (phone वर कमी किंवा बंद ठेवावे लागेल)
+- [ ] Balcony चे रात्रीचे 3 photos परत render: रस्ता काळा दिसतो आणि street lamps दिसत नाहीत
+- [ ] 102, 103 आणि lobby चे tiles, दरवाजे, railing: खरे photos मिळाल्यावर तसे करणे
+
+### 6. ठरवायच्या गोष्टी
 
 - शेवटचा मजला बाकी मजल्यांसारखाच आहे का? सध्या सगळे 7 सारखे धरले आहेत.
 - Website कोणासाठी आहे: customers की फक्त दाखवण्यासाठी?
 - आधीची website किंवा domain आहे का?
-- नाव आणि contact number public दाखवायचे का?
+- नाव आणि contact number public दाखवायचे का? Builder ची परवानगी लागेल.
+- MahaRERA number दाखवणे आवश्यक आहे का? Builder ला विचारायचे.
 
 ## लक्षात ठेवा
 

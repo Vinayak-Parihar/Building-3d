@@ -241,6 +241,7 @@ const VEHICLES = [
   for (let y = -190; y < -61; y += 9) box(0xc9c4ba, 59, y, G, 59.5, y + .5, 3.6);
   for (let x = -170; x < 300; x += 92) {
     group();                                              // a pole close to the camera hides too, with its wires
+    groups[tag].pole = x;
     groups[tag].solid.push(new THREE.Box3().setFromPoints([at(x - 6, -64, -1), at(x + 6, -52, 28)]));
     box(0x5f4a3d, x, -58.4, G, x + .7, -57.7, 28);
     box(0x6d6a66, x - 3, -58.3, 25.6, x + 3.7, -57.8, 26);
@@ -426,6 +427,7 @@ function clearView() {
     const hide = g.solid.some(b => b.distanceToPoint(e) < 2 || to.some(p => blocks(b, e, p)));
     if (hide !== g.hidden) { setHidden(g, hide); shadowDue = true; }      // its shadow goes with it
   }
+  for (const l of street) { l.body.visible = !l.pole.hidden; l.halo.visible = l.body.visible && l.power.value > 0; }
 }
 
 // ------------------------------------------------ focus on our building
@@ -485,13 +487,68 @@ const focus = (() => {
 const LAT = 20.02 * Math.PI / 180, LON = 73.83;
 const shiny = [];                                         // vehicle materials: [material, strength of its reflections]
 const glow = [];                                          // glass of our building, one material per floor
-const lamps = [[at(W / 2, 16, 8), 34], [at(14, -40, 24), 60]].map(([p, power]) => {
+const lamps = [[at(W / 2, 16, 8), 34]].map(([p, power]) => {
   const l = new THREE.PointLight(0xffd9a0, 0, 26);
   l.position.copy(p);
   l.power0 = power;
   outside.add(l);
   return l;
 });
+// Street lamps on the electricity poles. They are only drawn, with a pool of light on the road, so nothing of it falls on the
+// building. Now and then, after some seconds or a minute or two, one flickers or goes out for a moment.
+const street = groups.filter(g => g.pole !== undefined).map((pole, i) => {
+  const x = pole.pole + .35, power = { value: 0 }, body = new THREE.Group(), iron = new THREE.MeshLambertMaterial({ color: 0x6d6a66 });
+  const part = (w, d, h, y, z, mat, tilt = 0) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w * FT, h * FT, d * FT), mat);
+    m.position.copy(at(x, y, z));
+    m.rotation.x = tilt;
+    body.add(m);
+  };
+  const bulb = new THREE.MeshBasicMaterial();
+  part(.22, 8.6, .22, -53.9, 23, iron, .14);              // arm over the road
+  part(.95, 2.5, .4, -49, 23.65, iron, .06);
+  part(.7, 2, .12, -49, 23.38, bulb, .06);
+  const light = (geo, vertex, code) => {
+    const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { power }, transparent: true, depthWrite: false, blending: THREE.CustomBlending,
+      blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+      vertexShader: `varying vec2 p; void main(){ p = uv * 2. - 1.; ${vertex} }`, fragmentShader: `uniform float power; varying vec2 p; void main(){ float d = length(p); ${code} }` }));
+    outside.add(m);
+    return m;
+  };
+  const halo = light(new THREE.PlaneGeometry(1, 1), "gl_Position = projectionMatrix * (modelViewMatrix * vec4(0., 0., 0., 1.) + vec4(position.xy * 3.4, .5, 0.));",
+    "gl_FragColor = vec4(vec3(1., .72, .38) * (.75 * exp(-d * d * 40.) + .3 * exp(-d * 5.)) * (1. - smoothstep(.7, 1., d)) * power, 1.);");
+  halo.position.copy(at(x, -49, 23.2));
+  const pool = light(new THREE.PlaneGeometry(56 * FT, 36 * FT).rotateX(-Math.PI / 2), "gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);",
+    "gl_FragColor = vec4(vec3(.5, .34, .17) * pow(max(0., 1. - d), 1.5) * power, 1.);");
+  pool.position.copy(at(x, -44.5, -.34));
+  outside.add(body);
+  return { pole, body, halo, pool, bulb, power, on: .05 + .11 * (i * 5 % 6), level: 1, due: 0, plan: [] };
+});
+const calmer = matchMedia("(prefers-reduced-motion: reduce)");
+const rest = l => 1000 * (l.pole.pole === 14 ? 6 + 30 * Math.random() : Math.random() < .5 ? 10 + 35 * Math.random() : 45 + 110 * Math.random());      // the one at our gate is the worst
+function streetLight(now) {
+  let changed = false;
+  for (const l of street) {
+    if (!l.due) l.due = now + rest(l) * Math.random();
+    if (now >= l.due) {
+      if (!l.plan.length && l.level === 1 && !calmer.matches) {
+        for (let n = 2 + Math.floor(Math.random() * 5); n--;) l.plan.push([.05 + .4 * Math.random(), 50 + 130 * Math.random()], [.6 + .4 * Math.random(), 60 + 240 * Math.random()]);
+        if (Math.random() < .35) l.plan.push([0, 1200 + 4500 * Math.random()], [.7, 80], [.1, 120]);      // out for a few seconds
+        l.plan.push([1, 0]);
+      }
+      const [level, ms] = l.plan.shift() ?? [1, 0];
+      l.level = level;
+      l.due = now + (l.plan.length ? ms : rest(l));
+    }
+    const shine = Math.max(0, Math.min(1, (lights.value - l.on) / .04)) * l.level;
+    if (shine === l.power.value && l.drawn) continue;
+    l.power.value = shine;
+    l.drawn = changed = true;
+    l.bulb.color.setRGB(.5, .5, .48).lerp(new THREE.Color(1.6, 1.25, .8), shine).multiplyScalar(shine > 0 ? 1 : 1 - .85 * sky.dusk.value);
+    l.pool.visible = shine > 0;
+  }
+  if (changed) dirty = true;
+}
 // A lamp above every balcony door. 21 real lights would be too slow on a phone, so the building's own materials work out
 // the light: floors repeat every 10 ft and flat 101 mirrors 102, which leaves two balconies to look at.
 const balcony = { value: 0 };                             // strength, 0 by day
@@ -1493,6 +1550,7 @@ renderer.setAnimationLoop(now => {
     const step = Math.min(.1, (now - last) / 1000) / 3.5;
     setLights(lights.value + Math.max(-step, Math.min(step, lightsDue - lights.value)));
   }
+  if (!room) streetLight(now);
   if (flight) fly((now - last) / 1000);
   else if (tour360 && !room) drone((now - last) / 1000);
   last = now;

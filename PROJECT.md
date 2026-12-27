@@ -1,13 +1,13 @@
 # Building 3D आणि Web Demo: काय केले, पुढे काय करायचे
 
-शेवटचा बदल: 26 डिसेंबर 2026
+शेवटचा बदल: 27 डिसेंबर 2026
 
 ## थोडक्यात
 
 - Ground (parking) + 7 मजले, प्रत्येक मजल्यावर 3 flats असलेल्या building चे 3D model तयार आहे.
-- Flat 101 चे interior site video बघून बनवले आहे. Flat 102 चे design interior तयार आहे. Flat 103 चे realistic interior बाकी आहे.
-- Web demo चालतो: building फिरवणे, flat निवडणे आणि flat 101 मध्ये 360° फिरणे.
-- Demo मधले सगळे 8 photos आता 4K (4096 px) आहेत. ते याच machine वर render केले. Bedroom 1 आणि 2 नव्या डांबरी रस्त्यासोबत परत render होत आहेत.
+- Flat 101 चे interior site video बघून बनवले आहे. Flat 102 चे design interior तयार आहे. Flat 103 चे interior 101 च्या finishing प्रमाणे बनवले आहे (kitchen L आकाराचे, मालकाच्या सांगण्यानुसार).
+- Web demo चालतो: building फिरवणे, flat निवडणे, आणि flat 101, 102, 103 व पहिल्या मजल्याच्या lobby मध्ये 360° फिरणे, दिवसा आणि रात्री.
+- Demo मध्ये 50 final photos आहेत, सगळे 4K (4096 px): 3 flats च्या प्रत्येकी 8 rooms आणि lobby, प्रत्येकी दिवसा व रात्री. ते याच machine वर render केले.
 
 ## आतापर्यंत काय आणि कसे केले
 
@@ -17,6 +17,8 @@
 | 2 | Exterior | Building च्या photos वरून रंग, balcony, खिडक्या आणि तपकिरी frames | `front.png`, `left_side.png`, `right_side.png` |
 | 3 | Flat 102 interior | Poly Haven चे मोफत (CC0) furniture आणि textures, Cycles render | `interior.py`, `flat_102.blend`, `images/` |
 | 4 | Flat 101 interior | 102 चा mirror, मग site video बघून tiles, दरवाजे, ceiling, खिडक्या बदलल्या. Kitchen furniture आणि बाकी furniture नमुना म्हणून जोडले. | `flat_101_actual.py`, `flat_101_actual.blend`, `images/101_actual/` (10 images) |
+| 4b | Flat 103 interior | 101 चेच tiles, दरवाजे, ceiling (**अंदाज**: 103 चे finishing 101 सारखे). Kitchen platform खिडकीखाली आणि hall बाजूच्या bedroom च्या toilet च्या भिंतीला, L आकार. Staircase बाजूची भिंत plain. | `flat_103_actual.py`, `flat_103_actual.blend`, `images/103_actual/` (9 images) |
+| 4c | Lobby | Lift, जिना आणि 101, 102, 103 चे दरवाजे. Size brochure प्रमाणे, finishing **अंदाजे**. | `lobby.py`, `lobby.blend`, `images/lobby/` |
 | 5 | Web demo | Three.js. Building GLB format मध्ये (सुमारे 0.5 MB), rooms साठी 360° photos | `web/`, `web_export.py`, `start_demo.bat` |
 | 6 | एकच file | `web/` मधले सगळे एका HTML मध्ये. Server किंवा internet लागत नाही. | `make_single.py`, `building_demo.html`, `building_demo.zip` |
 | 7 | परिसर | शेजारची घरे, झाडे, डांबरी रस्ता, footpath. जागा आणि उंची photos व satellite वरून **अंदाजे**. तोच परिसर rooms च्या खिडकीबाहेर दिसतो. | `web/app.js`, `outside/` |
@@ -30,22 +32,23 @@ Flat 101 चे 8 view: hall, kitchen, passage, bedroom 1, balcony, bedroom 2, a
 
 ### 1. 4K photos (झाले)
 
-परत render करायचे असल्यास खालच्या commands वापरा. एका room ला साधारण 15 मिनिटे लागतात (graphics card नसलेल्या PC वर).
+परत render करायचे असल्यास खालच्या commands वापरा. एका photo ला साधारण 11 मिनिटे, सगळ्या 50 ना साडेनऊ तास लागतात (graphics card नसलेल्या PC वर).
 
 ### 2. Final demo तपासणे
 
-- [ ] सगळ्या 8 rooms मध्ये photos स्पष्ट दिसतात का
+- [x] सगळे 50 photos तपासले
 - [ ] दुसऱ्या PC वर `building_demo.html` उघडते का
 - [ ] खऱ्या phone वर चालते का (आतापर्यंत फक्त phone च्या आकारात तपासले आहे)
 
 ### 3. पूर्ण website साठी बाकी काम
 
-- [ ] Flat 103 चे realistic interior
-- [ ] Flat 102 actual flat शी जुळवणे (video किंवा photos लागतील)
-- [ ] 102 आणि 103 चे 360° photos, आणि demo मध्ये जोडणे
+- [x] Flat 103 चे realistic interior
+- [x] Flat 102 ला 101 चेच खरे finishing दिले: `flat_102_actual.blend` (`flat_101_actual.py -- --flat 102`)
+- [x] 102 आणि 103 चे 360° tour demo मध्ये जोडले (`web/pano/102/`, `web/pano/103/`)
+- [ ] W, A, S, D ने चालत फिरण्याचा tour (नंतरचे feature)
 - [x] Balcony बाहेरचा परिसर (अंदाजे)
 - [x] रात्री प्रत्येक balcony मध्ये light (फक्त 3D view मध्ये)
-- [ ] Building आणि परिसर final झाल्यावर सर्व 360° photos एकदाच render करणे
+- [x] Building आणि परिसर final झाल्यावर सर्व 360° photos एकदाच render केले
 - [ ] Building चे नाव, logo, contact number
 - [ ] Hosting आणि domain
 
@@ -74,6 +77,7 @@ Flat 101 चे 8 view: hall, kitchen, passage, bedroom 1, balcony, bedroom 2, a
 | Flat 101 परत बनवणे | `blender -b --python flat_101_actual.py` |
 | Building परत web साठी काढणे | `blender -b building_v2.blend --python web_export.py -- building` |
 | 360° photos, बाहेरच्या परिसरासोबत | `blender -b flat_101_actual.blend --python outside/outside.py -- pano 4096 12 all` (एकच room: `all` च्या जागी `balcony`) |
+| सगळे 50 photos, दिवस आणि रात्र (थांबल्यास तिथूनच पुढे चालू होते) | `py outside/render_all.py <blender.exe चा path> <log साठी folder>` |
 | `web/app.js` मधला परिसर बदलल्यावर | `node outside/dump.mjs`, मग वरची command |
 | Website (GitHub Pages) update करणे, commit केल्यावर | `git push origin main`, मग `git subtree push --prefix web origin gh-pages` |
 | Cars आणि bikes परत बनवणे | `blender -b --factory-startup --python vehicles.py` |

@@ -1,8 +1,9 @@
-"""Puts the demo's neighbourhood around flat 101, then renders 360 photos with web_export.py.
+"""Puts the demo's neighbourhood around a flat or the lobby, then renders 360 photos with web_export.py.
 
 Run from the project folder:
   node outside/dump.mjs                      after any change to the houses, trees or road in web/app.js
   blender -b flat_101_actual.blend --python outside/outside.py -- pano 4096 12 balcony
+With NIGHT=1 in the environment the photos are taken at night and saved as <room>_night.jpg.
 The .json files come from dump.mjs, which reads the neighbourhood out of web/app.js. The .blend is not changed.
 """
 import json
@@ -12,11 +13,13 @@ import sys
 
 import bpy
 import numpy as np
+from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KIT = os.path.dirname(bpy.data.filepath)
 FT, W = .3048, 43.875
-DOWN = 10 * FT                    # flat 101 is one floor above the parking
+DOWN = 10 * FT                    # the flats are one floor above the parking
+NIGHT = bool(os.environ.get("NIGHT"))
 FAR = 480 * FT
 coll = bpy.data.collections.new("Neighbourhood")
 bpy.context.scene.collection.children.link(coll)
@@ -182,5 +185,49 @@ nt.links.new(g.outputs["Position"], no.inputs["Vector"])
 nt.links.new(no.outputs["Fac"], ramp.inputs["Fac"])
 nt.links.new(ramp.outputs["Color"], nt.nodes["Principled BSDF"].inputs["Base Color"])
 bpy.context.scene.cycles.transparent_max_bounces = 32
+
+
+def glowing(name, colour, strength):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (.8, .78, .74, 1)
+    b.inputs["Emission Color"].default_value, b.inputs["Emission Strength"].default_value = (*colour, 1), strength
+    return m
+
+
+# the lamp above the balcony door, as in the 3D view: centre of the box and the way it shines (plan feet)
+flat = bpy.context.scene.name.split("_")[-1]
+LAMPS = {"101": ((W - 5, 3.55, 7.9), (0, -1)), "102": ((5, 3.55, 7.9), (0, -1)), "103": ((3.28, 39.3, 7.9), (-1, 0))}
+if flat in LAMPS:
+    (x, y, z), (dx, dy) = LAMPS[flat]
+    lw, ld = (.7, .1) if dy else (.1, .7)
+    box((1, 1, 1), x - lw, y - ld, z - .2 + 10, x + lw, y + ld, z + .2 + 10)
+    lamp = [o for o in coll.objects if o.name.startswith("Hood_Plot")][-1]
+    lamp.data.materials[0] = glowing("Balcony_Lamp", (1, .78, .5), 7 if NIGHT else 0)
+    if NIGHT:
+        li = bpy.data.lights.new("Balcony_Light", "AREA")
+        li.size, li.energy, li.color = .3, 22, (1, .78, .52)
+        ob = bpy.data.objects.new("Balcony_Light", li)
+        coll.objects.link(ob)
+        ob.location = ((x + dx * .35) * FT, (y + dy * .35) * FT, (z - .3) * FT)
+        ob.rotation_euler = Vector((dx * .5, dy * .5, -1)).to_track_quat("-Z", "Y").to_euler()
+        ob.visible_camera = False
+if NIGHT:
+    # a dark blue sky with faint clouds, and light in the neighbours' windows
+    wt = bpy.context.scene.world.node_tree
+    bg = wt.nodes["Background"]
+    im = bg.inputs[0].links[0].from_node
+    bw, tint_ = wt.nodes.new("ShaderNodeRGBToBW"), wt.nodes.new("ShaderNodeVectorMath")
+    low = wt.nodes.new("ShaderNodeMath")
+    low.operation, low.inputs[1].default_value = "MINIMUM", 1.5        # the sun in the picture must not shine at night
+    tint_.operation, tint_.inputs[0].default_value = "SCALE", (.022, .034, .075)
+    wt.links.new(im.outputs[0], bw.inputs[0])
+    wt.links.new(bw.outputs[0], low.inputs[0])
+    wt.links.new(low.outputs[0], tint_.inputs["Scale"])
+    wt.links.new(tint_.outputs["Vector"], bg.inputs[0])
+    for o in coll.objects:
+        if o.name.startswith("Hood_1_"):
+            o.data.materials[0] = glowing("Hood_Lit", (1, .7, .36), 1.6)
 src = os.path.join(KIT, "web_export.py")
 exec(compile(open(src, encoding="utf8").read(), src, "exec"), {"__file__": os.path.join(os.environ.get("PANO_ROOT", KIT), "web_export.py"), "__name__": "__main__"})

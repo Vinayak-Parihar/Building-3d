@@ -508,11 +508,12 @@ def furnish_103(b):
     b.box("wood", 3, Y5 + i, 0, 9, Y5 + i + 1.7, 7)
     wc(b, XB + 1.2, Y6 - o, 0, -1)
     basin(b, XC - i - 1.6, YT1 + i, XC - i, YT1 + i + 1.2)
-    b.box("metal", XC + i, 48.5, 0, XC + i + 2, 50.7, 5.8)
-    counter(b, XC + i, 50.8, XC + i + 1.6, Y6 - o)
-    counter(b, XD - i - 2, YT2, XD - i, Y6 - o)
-    b.box("metal", XD - 1.8, 51.5, 2.8, XD - .6, 53, 2.83)
-    b.box("dark", XD - 1.8, 48, 2.8, XD - .6, 50.2, 2.95)
+    # L-shaped platform: under the window and along the toilet of the 11x9 bedroom; the other side wall is plain
+    counter(b, XC + i, Y6 - o - 2, XD - i, Y6 - o)
+    counter(b, XC + i, 48.25, XC + i + 2, Y6 - o - 2)
+    b.box("metal", 21.8, Y6 - o - 1.55, 2.8, 23.5, Y6 - o - .4, 2.83)        # sink
+    b.box("dark", XC + i + .4, 49, 2.8, XC + i + 1.6, 51.2, 2.95)            # hob
+    b.box("metal", 15.3, YT1 - i - 2.2, 0, 17.5, YT1 - i, 5.6)               # fridge
     wc(b, XD + 1.2, Y6 - o, 0, -1)
     basin(b, XE - i - 1.2, YT2 + 1.4, XE - i, YT2 + 3)
     bed(b, XF - o, 49.2, 1, w=5)

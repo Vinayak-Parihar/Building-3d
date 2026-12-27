@@ -1084,7 +1084,7 @@ def main():
     sc.view_settings.view_transform = "AgX"
     sc.view_settings.look = "AgX - Medium High Contrast"
     sc.unit_settings.system = "METRIC"
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, BLEND))
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, BLEND), compress=True)
     if "--render" in sys.argv:
         names = sys.argv[sys.argv.index("--render") + 1]
         for n in CAMS if names == "all" else names.split(","):

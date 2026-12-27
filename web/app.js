@@ -15,6 +15,7 @@ const FLATS = {          // boxes: x0, y0, x1, y1 in plan feet, slightly outside
   3: { area: 865, boxes: [[-.6, 34.3, 18.9, 44.9], [1.4, 44.9, 42.9, 54.9]] },
 };
 let floor = 1, flat = 1, room = null, rooms = {}, dirty = true;
+let tours = {}, home = "";                 // rooms of every flat, and the flat being shown inside
 
 // phones and tablets: fewer leaves and a smaller shadow picture. Sharpness and blur are the same moving or resting, so nothing jumps
 const LITE = matchMedia("(pointer: coarse)").matches || Math.min(screen.width, screen.height) < 600 || /[?&]lite\b/.test(location.search);
@@ -709,12 +710,10 @@ function select(f, n) {
   });
   $("flats").hidden = $("enter").hidden = !f;
   $("parking").hidden = !!f;
-  $("enter").disabled = n !== 1;
-  $("enter").title = n === 1 ? "Look inside flat 101" : "Inside view not ready";
+  $("enter").title = `Look inside flat 10${n}`;
   $("enter").setAttribute("aria-label", $("enter").title);
   if (!f !== !was) { resize(); frame(SIDES[n]); }                 // go down to the parking, or back up
-  $("note").textContent = !f ? "Vehicles are for representation." : n !== 1 ? `The inside view of flat ${f}0${n} is not ready.`
-    : f > 1 ? `The typical floor plan repeats, so ${f}01 is shown with the inside of flat 101.` : "";
+  $("note").textContent = !f ? "Vehicles are for representation." : f > 1 ? `The typical floor plan repeats, so ${f}0${n} is shown with the inside of flat 10${n}.` : "";
   dirty = true;
 }
 $("floors").innerHTML = `<button type="button" data-f="0" aria-label="Parking" title="Parking">P</button>` + Array.from({ length: FLOORS }, (_, i) => `<button type="button" data-f="${i + 1}" aria-label="Floor ${i + 1}">${i + 1}</button>`).join("");
@@ -727,7 +726,7 @@ $("flats").onclick = e => {
   // turn to the side the chosen flat can be seen from
   frame(SIDES[flat]);
 };
-$("enter").onclick = () => location.hash = "tour-hall";
+$("enter").onclick = () => location.hash = flat === 1 ? "tour-hall" : `10${flat}-hall`;
 
 // height at the bottom of the screen taken by the floating bars
 const bare = () => document.body.classList.contains("bare");       // both bars hidden for a clear view
@@ -833,10 +832,17 @@ inside.add(new THREE.Mesh(new THREE.SphereGeometry(5, 48, 24), pano));
 let yaw = 0, pitch = 0, spots = [], ticket = 0;
 const cache = new Map();
 
+// a room of the flat shown now is written "kitchen", one of another flat "102/kitchen"
+const place = to => to.includes("/") ? to.split("/") : [home, to];
+const label = to => { const [f] = place(to); return !to.includes("/") ? rooms[to].name : f === "lobby" ? "Lobby" : `Flat ${f}`; };
+let dark = false;                                        // rooms are shown at night
+const photo = (to, night = dark) => { const [f, r] = place(to); return `pano/${f === "101" ? "" : f + "/"}${r}${night ? "_night" : ""}.jpg`; };
 function texture(name) {
-  if (!cache.has(name)) {
+  const key = photo(name);
+  if (!cache.has(key)) {
     // "no-cache" asks the server whether the photo changed, so a new render shows without clearing the cache
-    const p = fetch(file(`pano/${name}.jpg`), { cache: "no-cache" }).then(async r => {
+    const day = photo(name, false), get = k => fetch(file(k), { cache: "no-cache" });
+    const p = get(key).then(r => r.ok || key === day ? r : get(day), e => { if (key === day) throw e; return get(day); }).then(async r => {      // no night photo: the day one
       if (!r.ok) throw r.status;
       const url = URL.createObjectURL(await r.blob());
       try { return await new THREE.TextureLoader().loadAsync(url); }
@@ -847,16 +853,21 @@ function texture(name) {
       t.minFilter = THREE.LinearFilter;
       return t;
     });
-    p.catch(() => cache.delete(name));
-    cache.set(name, p);
+    p.catch(() => cache.delete(key));
+    cache.set(key, p);
   }
-  return cache.get(name);
+  return cache.get(key);
 }
 // flat 101 is the mirror image of the plan coordinates in rooms.json
-const point = ([x, y, z]) => at(W - x, y, z);
+const east = x => home === "101" ? W - x : x;
+const point = ([x, y, z]) => at(east(x), y, z);
+const visit = to => { const [f, r] = place(to); location.hash = (f === "101" ? "tour-" : f + "-") + r; };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
-async function go(name) {
+// height of the view in degrees; a room can ask for a wider one
+const angle = () => Math.max(innerWidth < innerHeight ? 85 : 72, rooms[room]?.fov ?? 0);
+
+async function go(name, stay = false) {                   // stay: same room by day or night, looking the same way
   const mine = ++ticket, r = rooms[name];
   $("fade").classList.add("on");
   $("status").textContent = "Loading…";
@@ -871,21 +882,25 @@ async function go(name) {
   if (mine !== ticket) return;
   pano.uniforms.map.value = t;
   const o = point(r.eye);
-  const d = point(r.look).sub(o);
-  yaw = Math.atan2(d.x, -d.z);
-  pitch = Math.atan2(d.y, Math.hypot(d.x, d.z));
   room = name;
+  if (!stay) {
+    const d = point(r.look).sub(o);
+    yaw = Math.atan2(d.x, -d.z);
+    pitch = Math.atan2(d.y, Math.hypot(d.x, d.z));
+    eye.fov = angle();
+    eye.updateProjectionMatrix();
+  }
   $("spots").replaceChildren();
   spots = Object.entries(r.links).map(([to, p]) => {
     const b = document.createElement("button");
     b.type = "button";
-    b.textContent = rooms[to].name;
-    b.onclick = () => location.hash = "tour-" + to;
+    b.textContent = label(to);
+    b.onclick = () => visit(to);
     $("spots").append(b);
     return { b, dir: point(p).sub(o).normalize() };
   });
-  $("room").textContent = r.name;
-  $("map").setAttribute("aria-label", `Floor plan of the flat. You are here: ${r.name}`);
+  $("room").textContent = home === "lobby" ? r.name : `${home} ${r.name}`;
+  $("map").setAttribute("aria-label", `Floor plan. You are here: ${r.name}`);
   $("map").querySelectorAll("polygon").forEach(p => p.classList.toggle("here", p.dataset.r === name));
   $("rooms").querySelectorAll("button").forEach(b => {
     b.setAttribute("aria-current", b.dataset.r === name);
@@ -895,13 +910,13 @@ async function go(name) {
   show(true);
   $("rooms").querySelector("[aria-current=true]").scrollIntoView({ block: "nearest", inline: "center" });
   if (LITE) {                                            // a decoded photo takes 32 MB: a phone keeps this one and only downloads the next
-    for (const n of [...cache.keys()]) if (n !== name) { cache.get(n).then(t => t.dispose()).catch(() => {}); cache.delete(n); }
-    Object.keys(r.links).forEach(n => fetch(file(`pano/${n}.jpg`)).then(r => r.blob()).catch(() => {}));
+    for (const n of [...cache.keys()]) if (n !== photo(name)) { cache.get(n).then(t => t.dispose()).catch(() => {}); cache.delete(n); }
+    Object.keys(r.links).forEach(n => fetch(file(photo(n))).then(r => r.blob()).catch(() => {}));
   } else Object.keys(r.links).forEach(n => texture(n).catch(() => {}));      // next rooms open at once
 }
 
-// small floor plan of flat 101: north is up, the wedge shows where you are looking. Wall lines from building.py, in plan feet of flat 102
-const PLAN = {
+// small floor plan of the flat: north is up, the wedge shows where you are looking. Wall lines from building.py, in plan feet of flat 102
+const PLAN_2BHK = {
   hall: ["Living", [[0, 23.97], [18.83, 23.97], [18.83, 34.34], [0, 34.34]], [9.4, 29.9]],
   kitchen: ["Kitchen", [[0, 15.59], [10.56, 15.59], [10.56, 23.97], [0, 23.97]], [5.3, 22]],
   passage: ["", [[10.56, 10.56], [13.89, 10.56], [13.89, 14.94], [14.46, 14.94], [14.46, 23.97], [10.56, 23.97]]],
@@ -911,15 +926,58 @@ const PLAN = {
   attached_toilet: ["Toilet", [[13.89, 10.56], [21.94, 10.56], [21.94, 14.94], [13.89, 14.94]], [19.7, 12.3]],
   common_toilet: ["Toilet", [[14.46, 14.94], [18.83, 14.94], [18.83, 23.31], [14.46, 23.31]], [16.65, 21.2]],
 };
-const DOORS = [[10.56, 12.2, 10.56, 15], [3.3, 4.03, 6.7, 4.03], [10.95, 10.56, 13.65, 10.56], [14.3, 10.56, 16.8, 10.56], [14.46, 15.3, 14.46, 17.8],
+const DOORS_2BHK = [[10.56, 12.2, 10.56, 15], [3.3, 4.03, 6.7, 4.03], [10.95, 10.56, 13.65, 10.56], [14.3, 10.56, 16.8, 10.56], [14.46, 15.3, 14.46, 17.8],
   [18.83, 30, 18.83, 33.4], [10.8, 23.97, 14.2, 23.97], [10.56, 15.9, 10.56, 23.7]];
-$("map").innerHTML = Object.entries(PLAN).map(([r, [, p]]) => `<polygon data-r="${r}" points="${p.map(([x, y]) => `${W - x},${-y}`).join(" ")}"/>`).join("")
-  + DOORS.map(([a, b, c, d]) => `<line class="door" x1="${W - a}" y1="${-b}" x2="${W - c}" y2="${-d}"/>`).join("")
-  + Object.values(PLAN).filter(p => p[2]).map(([t, , [x, y]]) => `<text x="${W - x}" y="${.4 - y}">${t}</text>`).join("")
-  + `<text x="23.2" y="-26.4">N</text><path d="M23.2 -29.8 l.8 2 h-1.6z" fill="#9c4a1c"/><path d="M22.6 -32.6 l1.7 .9 l-1.7 .9z" fill="#2a140c"/>`
-  + `<g id="me"><path d="M0 0 L-3.2 -4.6 A5.6 5.6 0 0 1 3.2 -4.6 Z"/><circle r=".75"/></g>`;
-$("map").onclick = e => { const p = e.target.closest("[data-r]"); if (p) location.hash = "tour-" + p.dataset.r; };
+const PLAN_103 = {
+  hall: ["Living", [[3.77, 34.34], [18.83, 34.34], [18.83, 44.72], [3.77, 44.72]], [11.3, 39.2]],
+  kitchen: ["Kitchen", [[17.94, 48.05], [27.31, 48.05], [27.31, 54.28], [17.94, 54.28]], [22.6, 51.8]],
+  passage: ["", [[13.56, 44.72], [18.83, 44.72], [18.83, 42.72], [31.69, 42.72], [31.69, 46.55], [27.31, 46.55], [27.31, 48.05], [13.56, 48.05]]],
+  bedroom_1: ["Bed 1", [[2, 44.72], [13.56, 44.72], [13.56, 54.28], [2, 54.28]], [7.2, 51.4]],
+  balcony: ["Balcony", [[0, 34.34], [3.77, 34.34], [3.77, 44.72], [0, 44.72]], [3.1, 32.5]],
+  bedroom_2: ["Bed 2", [[31.69, 42.72], [42.25, 42.72], [42.25, 54.28], [31.69, 54.28]], [37.4, 49.6]],
+  attached_toilet: ["WC", [[13.56, 48.05], [17.94, 48.05], [17.94, 54.28], [13.56, 54.28]], [15.75, 52.2]],
+  common_toilet: ["WC", [[27.31, 46.55], [31.69, 46.55], [31.69, 54.28], [27.31, 54.28]], [29.5, 52.2]],
+};
+const DOORS_103 = [[13.9, 44.72, 18.5, 44.72], [18.3, 48.05, 27, 48.05], [13.56, 45, 13.56, 47.8], [13.56, 48.4, 13.56, 50.9],
+  [28, 46.55, 30.5, 46.55], [31.69, 43, 31.69, 45.9], [3.77, 36.3, 3.77, 42.3], [18.83, 38, 18.83, 41.4]];
+const PLAN_LOBBY = {
+  floor: ["Lobby", [[18.83, 28.5], [25.05, 28.5], [25.05, 34.34], [26, 34.34], [26, 42.72], [18.83, 42.72]], [22.2, 34.6]],
+  "102/hall": ["102", [[11.5, 28.5], [18.83, 28.5], [18.83, 34.34], [11.5, 34.34]], [15.1, 31.4]],
+  "103/hall": ["103", [[11.5, 34.34], [18.83, 34.34], [18.83, 42.72], [11.5, 42.72]], [15.1, 38.5]],
+  "101/hall": ["101", [[25.05, 28.5], [32.4, 28.5], [32.4, 34.34], [25.05, 34.34]], [28.8, 31.4]],
+  lift: ["Lift", [[18.83, 22.3], [25.05, 22.3], [25.05, 28.5], [18.83, 28.5]], [21.9, 25.4]],
+  stairs: ["Stairs", [[26, 34.34], [39, 34.34], [39, 42.72], [26, 42.72]], [32.5, 38.5]],
+};
+const DOORS_LOBBY = [[18.83, 30, 18.83, 33.4], [18.83, 38, 18.83, 41.4], [25.05, 30, 25.05, 33.4], [20.4, 28.5, 23.5, 28.5], [26, 34.6, 26, 42.4]];
+// for each flat: part of the plan shown, place of the N mark, entrance arrow (tip, and which way it points)
+const MAPS = {
+  101: [PLAN_2BHK, DOORS_2BHK, "21.2 -35.4 23.4 37.9", [23.2, 28.2], [24.3, 31.7, 1]],
+  102: [PLAN_2BHK, DOORS_2BHK, "-.7 -35.4 23.4 37.9", [20.7, 28.2], [19.6, 31.7, -1]],
+  103: [PLAN_103, DOORS_103, "-.7 -54.9 43.6 23.5", [26, 38], [19.8, 39.7, -1]],
+  lobby: [PLAN_LOBBY, DOORS_LOBBY, "10.8 -43.4 28.9 21.8", [34, 26]],
+};
+function openFlat(n) {                                   // the room buttons and the map of flat n, or of the lobby
+  if (home === n) return;
+  home = n;
+  rooms = tours[n];
+  const others = n === "lobby" ? ["101/hall", "102/hall", "103/hall"] : ["lobby/floor"];
+  $("rooms").innerHTML = [...Object.keys(rooms), ...others].map(k => `<button type="button" data-r="${k}">${label(k)}</button>`).join("");
+  const [plan, doors, view, [nx, ny], arrow] = MAPS[n];
+  $("map").setAttribute("viewBox", view);
+  $("map").classList.toggle("wide", n === "103");
+  $("map").classList.toggle("lobby", n === "lobby");
+  $("map").innerHTML = Object.entries(plan).map(([r, [, p]]) => `<polygon${rooms[r] || r.includes("/") ? ` data-r="${r}"` : ""} points="${p.map(([x, y]) => `${east(x)},${-y}`).join(" ")}"/>`).join("")
+    + doors.map(([a, b, c, e]) => `<line class="door" x1="${east(a)}" y1="${-b}" x2="${east(c)}" y2="${-e}"/>`).join("")
+    + Object.values(plan).filter(p => p[2]).map(([t, , [x, y]]) => `<text x="${east(x)}" y="${.4 - y}">${t}</text>`).join("")
+    + `<text x="${nx}" y="${1.8 - ny}">N</text><path d="M${nx} ${-1.6 - ny} l.8 2 h-1.6z" fill="#9c4a1c"/>`
+    + (arrow ? `<path d="M${arrow[0]} ${-arrow[1]} l${-1.7 * arrow[2]} -.9 v1.8z" fill="#2a140c"/>` : "")
+    + `<g id="me"><path d="M0 0 L-3.2 -4.6 A5.6 5.6 0 0 1 3.2 -4.6 Z"/><circle r=".75"/></g>`;
+}
+$("rooms").onclick = e => { const b = e.target.closest("button"); if (b) visit(b.dataset.r); };
+$("map").onclick = e => { const p = e.target.closest("[data-r]"); if (p) visit(p.dataset.r); };
 let mapOn = true;
+const setDark = on => { dark = on; $("dark").setAttribute("aria-pressed", on); };
+$("dark").onclick = () => { setDark(!dark); if (room) go(room, true); };
 $("planbtn").onclick = () => {
   mapOn = !mapOn;
   $("map").toggleAttribute("hidden", !mapOn);
@@ -936,8 +994,12 @@ function show(tour) {
   dirty = true;
 }
 function route() {
-  const name = location.hash.replace("#tour-", "");
-  if (location.hash.startsWith("#tour-") && Object.hasOwn(rooms, name)) go(name);
+  const [, n = "101", name] = location.hash.match(/^#(?:tour|(10[23]|lobby))-(\w+)$/) ?? [];
+  if (name && Object.hasOwn(tours[n] ?? {}, name)) {
+    if (!room) { const h = +$("clock").value; setDark(h > 18.8 || h < 6); }      // from the building: the time it is there
+    openFlat(n);
+    go(name);
+  }
   else show(false);
 }
 $("back").onclick = () => location.hash = "building";
@@ -997,7 +1059,7 @@ function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h, false);
   eye.aspect = cam.aspect = w / h;
-  eye.fov = w < h ? 85 : 72;
+  eye.fov = angle();
   // centre the building in the part of the screen the panel leaves free
   if (!$("panel").hidden) cam.setViewOffset(w, h, 0, covered() / 2, w, h);
   eye.updateProjectionMatrix();
@@ -1045,7 +1107,7 @@ renderer.setAnimationLoop(now => {
   }
   sharp(FINE);
   eye.rotation.set(pitch, -yaw, 0, "YXZ");
-  $("me").setAttribute("transform", `translate(${W - rooms[room].eye[0]} ${-rooms[room].eye[1]}) rotate(${yaw * 180 / Math.PI})`);
+  if (rooms[room]) $("me").setAttribute("transform", `translate(${east(rooms[room].eye[0])} ${-rooms[room].eye[1]}) rotate(${yaw * 180 / Math.PI})`);
   eye.updateMatrixWorld();
   renderer.render(inside, eye);
   for (const { b, dir } of spots) {
@@ -1061,10 +1123,7 @@ select(1, 1);
 resize();
 frame();
 fetch(file("rooms.json")).then(r => { if (!r.ok) throw r.status; return r.json(); }).then(j => {
-  delete j._note;
-  rooms = j;
-  $("rooms").innerHTML = Object.keys(j).map(k => `<button type="button" data-r="${k}"></button>`).join("");
-  $("rooms").querySelectorAll("button").forEach(b => { b.textContent = j[b.dataset.r].name; b.onclick = () => location.hash = "tour-" + b.dataset.r; });
+  tours = j;
   route();
 }).catch(() => { $("enter").disabled = true; $("status").textContent = "The room list could not be loaded. Reload the page to try again."; });
 // keeps the files on the device, so the next visit opens fast

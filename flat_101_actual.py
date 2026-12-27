@@ -1,5 +1,7 @@
 """Flat 101 with the finishes seen in the site video, plus sample furniture.
 
+Add  --flat 102  after the -- for flat 102 with the same finishes (flat_102_actual.blend).
+
 Run:  blender --python flat_101_actual.py
       blender -b --python flat_101_actual.py -- --render all     (or: --render hall,kitchen)
 Saves flat_101_actual.blend and images/101_actual/*.png.
@@ -23,7 +25,8 @@ from interior import (B, CEIL, FT, I, O, P, Wall, area_light, asset, bed, curtai
 B.FRENCH, B.VENT = (1.0, 6.9), (4.3, 7.0)
 B.SIDE_WIN = ((17.2, 22.2), (26.7, 31.6))
 B.BAL_DOOR, B.WASH_WALL = ("gap", 3.3, 6.7), False
-T.FLAT, T.BLEND, T.SAMPLES = "101", "flat_101_actual.blend", 20
+T.FLAT = "102" if "--flat" in sys.argv and sys.argv[sys.argv.index("--flat") + 1] == "102" else "101"
+T.BLEND, T.SAMPLES = f"flat_{T.FLAT}_actual.blend", 20
 COOL = (1, .95, .88)
 BEAM = 8.3                                       # underside of the beam between hall and kitchen
 
@@ -249,11 +252,14 @@ def hall(_):
             rbox("ceiling", cx + s * .85, cy + k - .08, z - .12, cx + s * 2.3, cy + k + .08, z, .01, coll="Ceiling")
     asset("ceiling_fan", cx, cy, CEIL, coll="Ceiling")
     # beam over the kitchen opening
-    rbox("wall", 10.9, B.Y3 - I, BEAM, B.XT2 + I, B.Y3 + I, CEIL, 0, coll="Ceiling")
+    rbox("wall", 10.9, B.Y3 - I, BEAM, x1, B.Y3 + I, CEIL, 0, coll="Ceiling")
+    # beside the kitchen opening the wall is that of the common toilet, a little further back
+    yt = 23.31 + I
+    rbox("wall", B.XT2 - I, yt, BEAM, x1, B.Y3 - I, CEIL, 0, coll="Ceiling")
     window_frame(W_, *B.SIDE_WIN[1], *B.FRENCH)
     main_door(E, 30, 33.4)
     switches(N, 16.6)
-    for wl, p, q in ((N, x0, x1), (S, x0, 10.9), (S, B.XT2, x1), (W_, y0, y1), (E, y0, 29.8)):
+    for wl, p, q in ((N, x0, x1), (S, x0, 10.9), (Wall(0, yt, (1, 0), (0, 1)), B.XT2 - I, x1), (W_, y0, y1), (E, yt, 29.8)):
         skirt(wl, p, q)
     # sample furniture
     c = 6.0
@@ -478,6 +484,17 @@ def oval(mat, c, sections, power=2.0, seg=48):
     return mesh_ob("Pan", v, f, P[mat], smooth=True)
 
 
+def indian_pan(x0, x1, y1, p0, cy):
+    """Raised black platform from y = p0 to the wall y1, with an Indian pan in it."""
+    h, cx, a, b = .55, (x0 + x1) / 2, .95, .68
+    for q in ((x0, p0, x1, cy - b), (x0, cy + b, x1, y1), (x0, cy - b, cx - a, cy + b), (cx + a, cy - b, x1, cy + b)):
+        rbox("black_granite", q[0], q[1], .03, q[2], q[3], h, 0)
+    oval("ceramic", (cx, cy), ((a + .02, b + .02, h + .03), (a - .02, b - .02, h + .05), (a - .14, b - .32, h + .04), (a - .2, b - .4, h - .1), (a - .3, b - .46, h - .42)), power=5)
+    for s in (-1, 1):
+        for k in range(7):
+            rbox("ceramic", cx - .35 + k * .1, cy + s * .52 - .1, h + .04, cx - .30 + k * .1, cy + s * .52 + .1, h + .075, .006)
+
+
 def common_toilet(_):
     """Toilet 4' x 8' off the passage: white marble tiles and an Indian pan."""
     x0, x1, y0, y1 = B.XT2 + I, B.XL - I, B.YT + I, 23.31 - I
@@ -490,15 +507,8 @@ def common_toilet(_):
     louvres(E, 19, 21)
     flush_door(W_, 15.3, 17.8, "teak", "maroon")
     shower(E, 17.9)
-    # raised platform built around the pan
-    p0, h = 20.85, .55
-    cx, cy, a, b = (x0 + x1) / 2, 22.05, .95, .68
-    for q in ((x0, p0, x1, cy - b), (x0, cy + b, x1, y1), (x0, cy - b, cx - a, cy + b), (cx + a, cy - b, x1, cy + b)):
-        rbox("black_granite", q[0], q[1], .03, q[2], q[3], h, 0)
-    oval("ceramic", (cx, cy), ((a + .02, b + .02, h + .03), (a - .02, b - .02, h + .05), (a - .14, b - .32, h + .04), (a - .2, b - .4, h - .1), (a - .3, b - .46, h - .42)), power=5)
-    for s in (-1, 1):
-        for k in range(7):
-            rbox("ceramic", cx - .35 + k * .1, cy + s * .52 - .1, h + .04, cx - .30 + k * .1, cy + s * .52 + .1, h + .075, .006)
+    cx = (x0 + x1) / 2
+    indian_pan(x0, x1, y1, 20.85, 22.05)
     cistern(N, cx)
     tube("chrome", [E.at(22.3, .03, 1.9), E.at(22.3, .3, 1.9), E.at(22.3, .36, 1.78)], .04)
     lathe("plastic", [(0, .04), (.38, 0), (.5, .95), (.53, .95), (.53, 1.0), (.48, 1.0), (.36, .05), (0, .05)], (x1 - .7, 20.1, .03))   # bucket
@@ -555,7 +565,7 @@ T.CAMS = {
     "flat_102_top": ((10.7, 8, 74), (10.7, 16.9, 0), 55, .1),
 }
 T.PORTRAIT = {"flat_102_top", "passage", "common_toilet"}
-_dir = os.path.join(HERE, "images", "101_actual")
+_dir = os.path.join(HERE, "images", T.FLAT + "_actual")
 os.makedirs(_dir, exist_ok=True)
 T.OUT = {n: os.path.join(_dir, n.replace("flat_102_", "") + ".png") for n in T.CAMS}
 

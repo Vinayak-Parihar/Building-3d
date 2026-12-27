@@ -39,9 +39,12 @@ rooms = json.loads(read("rooms.json"))
 files = {"building.glb": uri(read("building.glb"), "model/gltf-binary"),
          "vehicles.glb": uri(read("vehicles.glb"), "model/gltf-binary"),
          "rooms.json": uri(read("rooms.json"), "application/json")}
-for r in rooms:
-    if r[0] != "_":
-        files[f"pano/{r}.jpg"] = uri(read(f"pano/{r}.jpg"), "image/jpeg")
+for flat in rooms:
+    if flat[0] != "_":
+        for r in rooms[flat]:
+            p = f"pano/{r}.jpg" if flat == "101" else f"pano/{flat}/{r}.jpg"
+            for q in (p, p.replace(".jpg", "_night.jpg")):
+                files[q] = uri(read(q), "image/jpeg")
 
 h = read("index.html").decode()
 h = swap(h, '<link rel="stylesheet" href="style.css">', "<style>\n" + read("style.css").decode() + "</style>")

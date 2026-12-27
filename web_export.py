@@ -37,7 +37,11 @@ if args[0] == "building":
     print("SAVED", out, os.path.getsize(out) // 1024, "KB")
 else:
     width, spp, names = int(args[1]), int(args[2]), args[3]
-    rooms = {k: v for k, v in json.load(open(os.path.join(WEB, "rooms.json"))).items() if k[0] != "_"}
+    flat = sc.name.split("_")[-1].lower()      # the scene is called Flat_101, Flat_102, Flat_103 or Lobby
+    rooms = json.load(open(os.path.join(WEB, "rooms.json")))[flat]
+    night = "_night" if os.environ.get("NIGHT") else ""      # set together with outside/outside.py
+    PANO = os.path.join(WEB, "pano", *([] if flat == "101" else [flat]))
+    os.makedirs(PANO, exist_ok=True)
     cam = bpy.data.cameras.new("Pano")
     cam.type, cam.panorama_type, cam.clip_start = "PANO", "EQUIRECTANGULAR", .03
     ob = bpy.data.objects.new("Pano", cam)
@@ -70,16 +74,16 @@ else:
     r.image_settings.file_format, r.image_settings.quality = "JPEG", 88
 
     def done(n):
-        p = os.path.join(WEB, "pano", n + ".jpg")
+        p = os.path.join(PANO, n + night + ".jpg")
         return os.path.exists(p) and bpy.data.images.load(p).size[0] == width
     if names == "todo":
         names = ",".join(n for n in rooms if not done(n))
     for n in rooms if names == "all" else filter(None, names.split(",")):
         x, y, z = rooms[n]["eye"]
-        ob.location = ((W - x) * FT, y * FT, z * FT)
+        ob.location = ((W - x if flat == "101" else x) * FT, y * FT, z * FT)
         sc.view_settings.exposure = rooms[n]["exposure"]
         # finished under another name first, so the site never loads half a file
-        tmp, out = (os.path.join(WEB, "pano", n + e) for e in (".part.jpg", ".jpg"))
+        tmp, out = (os.path.join(PANO, n + night + e) for e in (".part.jpg", ".jpg"))
         r.filepath, t = tmp, time.time()
         bpy.ops.render.render(write_still=True)
         os.replace(tmp, out)

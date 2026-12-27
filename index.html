@@ -54,6 +54,24 @@
   <p class="small">Drag to look around. Computer-generated view. Furniture is for representation only; sizes are approximate.</p>
 </footer>
 
+<button id="locbtn" type="button" aria-haspopup="dialog" aria-label="Location on the map" title="Location"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7.5-7 7.5-12.5a7.5 7.5 0 0 0-15 0C4.5 15 12 22 12 22z"/><circle cx="12" cy="9.5" r="2.7"/></svg></button>
+<dialog id="loc" aria-labelledby="loctitle">
+  <header>
+    <h2 id="loctitle">Location</h2>
+    <button id="locclose" type="button" aria-label="Close the map">Close</button>
+  </header>
+  <div id="locmap">
+    <svg id="area" role="img" aria-label="Map of the roads around the building"></svg>
+    <div id="loczoom"><button type="button" data-z=".6" aria-label="Zoom in">+</button><button type="button" data-z="1.667" aria-label="Zoom out">−</button></div>
+    <a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+  </div>
+  <div id="places" role="group" aria-label="Show the way from"></div>
+  <footer>
+    <p id="way" class="small" role="status"></p>
+    <a id="gmaps" href="https://www.google.com/maps/dir/?api=1&amp;destination=20.022583%2C73.82575&amp;travelmode=driving" target="_blank" rel="noopener">Open in Google Maps</a>
+  </footer>
+</dialog>
+
 <p id="status" role="status">Loading the building…</p>
 <script>
 if (location.protocol === "file:") document.getElementById("status").textContent = "Please open this demo with start_demo.bat. It cannot run by opening index.html directly.";

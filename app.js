@@ -1048,6 +1048,99 @@ canvas.addEventListener("keydown", e => {
   else { cam.position.sub(orbit.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), k[0]).add(orbit.target); orbit.update(); dirty = true; }
 });
 
+// -------------------------------------------------------------------- location map
+// web/map.json comes from location_map.py: metres from the building, x east, y south
+const NAME_AT = { right: 'x="12" y="5"', left: 'x="-12" y="5" text-anchor="end"', up: 'y="-13" text-anchor="middle"', down: 'y="22" text-anchor="middle"' };
+let area = null, mx = 0, my = 0, mpp = 1;                 // middle of the view in metres, and metres for one pixel
+function aim() {
+  const w = $("area").clientWidth, h = $("area").clientHeight, [x0, y0, x1, y1] = area.box;
+  mpp = Math.max(.25, Math.min(mpp, (x1 - x0) / w, (y1 - y0) / h));                // never past the edge of the map
+  mx = Math.max(x0 + w * mpp / 2, Math.min(x1 - w * mpp / 2, mx));
+  my = Math.max(y0 + h * mpp / 2, Math.min(y1 - h * mpp / 2, my));
+  $("area").setAttribute("viewBox", `${mx - w * mpp / 2} ${my - h * mpp / 2} ${w * mpp} ${h * mpp}`);
+  $("area").querySelectorAll("[data-at]").forEach(g => g.setAttribute("transform", `translate(${g.dataset.at}) scale(${mpp})`));      // pins and names keep their size
+}
+function fit(ways) {                                     // the whole of these paths, with room for the names
+  const xs = [], ys = [];
+  for (const p of ways) { const b = p.getBBox(); xs.push(b.x, b.x + b.width); ys.push(b.y, b.y + b.height); }
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), w = $("area").clientWidth, h = $("area").clientHeight;
+  mpp = Math.max((x1 - x0) / (w - 130), (y1 - y0) / (h - 120));
+  mx = (x0 + x1) / 2;
+  my = (y0 + y1) / 2 - 16 * mpp;
+  aim();
+}
+let chosen = -1;
+function choose(i) {                                     // the way from one place, or from all of them
+  chosen = i;
+  $("area").firstElementChild.classList.toggle("picked", i >= 0);
+  $("area").querySelectorAll("[data-i]").forEach(e => e.classList.toggle("on", +e.dataset.i === i));
+  $("places").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.i === i));
+  const p = area.places[i];
+  $("way").textContent = p ? `${p.name} to the building: about ${p.km} km by road.` : "Choose a place to see the way from there.";
+  fit($("area").querySelectorAll(p ? ".way.on" : ".way"));
+}
+$("locbtn").onclick = async () => {
+  $("loc").showModal();
+  if (!area) {
+    $("way").textContent = "Loading the map…";
+    try { area = await fetch(file("map.json")).then(r => { if (!r.ok) throw r.status; return r.json(); }); }
+    catch { $("way").textContent = "The map could not be loaded. Google Maps still works."; return; }
+    $("area").innerHTML = "<g>" + Object.entries(area.layers).map(([k, d]) => `<path class="${k}" d="${d}"/>`).join("")
+      + area.places.map((p, i) => `<path class="way" data-i="${i}" d="${p.path}"/>`).join("")
+      + area.places.map((p, i) => `<g class="place" data-i="${i}" data-at="${p.x} ${p.y}"><circle r="7"/><text ${NAME_AT[p.side]}>${p.name}</text></g>`).join("")
+      + `<g class="us" data-at="0 0"><path d="M0 0C-4-9-14-16-14-26a14 14 0 0 1 28 0C14-16 4-9 0 0z"/><circle cy="-26" r="5"/><text y="18">Our building</text></g></g>`;
+    $("places").innerHTML = [["All", -1], ...area.places.map((p, i) => [p.name, i])].map(([t, i]) => `<button type="button" data-i="${i}">${t}</button>`).join("");
+  }
+  if ($("loc").open) choose(chosen);
+};
+// a phone starts from where you are by itself; on a computer Google leaves the start empty, so ask the browser where we are
+$("gmaps").onclick = e => {
+  if (matchMedia("(pointer: coarse)").matches || !navigator.geolocation) return;
+  e.preventDefault();
+  const url = $("gmaps").href, tab = open("", "_blank");      // opened now, or the browser would block it as a popup
+  if (!tab) { location.href = url; return; }
+  tab.opener = null;
+  tab.document.body.textContent = "Finding your location…";
+  $("way").textContent = "Allow location to get the way from where you are.";
+  let gone = false;
+  const go = from => { if (!gone) { gone = true; tab.location.replace(url + from); choose(chosen); } };
+  setTimeout(go, 15000, "");                             // no answer: Google Maps asks for the start
+  navigator.geolocation.getCurrentPosition(p => go(`&origin=${p.coords.latitude.toFixed(5)}%2C${p.coords.longitude.toFixed(5)}`), () => go(""),
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+};
+$("locclose").onclick = () => $("loc").close();
+$("loc").onclick = e => {                                // a click beside the popup closes it
+  const b = $("loc").getBoundingClientRect();
+  if (e.target === $("loc") && (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)) $("loc").close();
+};
+$("places").onclick = e => { const b = e.target.closest("button"); if (b) { choose(+b.dataset.i); b.scrollIntoView({ block: "nearest", inline: "center" }); } };
+$("loczoom").onclick = e => { const b = e.target.closest("button"); if (b && area) { mpp *= b.dataset.z; aim(); } };
+const fingers = new Map();
+let moved = 0;
+function drag(e) {                                       // one finger moves the map, two fingers zoom it
+  const old = fingers.get(e.pointerId);
+  if (!old || !area) return;
+  const other = [...fingers].find(([id]) => id !== e.pointerId)?.[1], now = [e.clientX, e.clientY];
+  moved += Math.hypot(now[0] - old[0], now[1] - old[1]);
+  if (other) closer(Math.hypot(old[0] - other[0], old[1] - other[1]) / Math.max(1, Math.hypot(now[0] - other[0], now[1] - other[1])), ...other);
+  else { mx -= (now[0] - old[0]) * mpp; my -= (now[1] - old[1]) * mpp; aim(); }
+  fingers.set(e.pointerId, now);
+}
+function closer(k, x, y) {                               // zoom by k; the point under x, y stays in place
+  const b = $("area").getBoundingClientRect(), dx = x - b.left - b.width / 2, dy = y - b.top - b.height / 2, old = mpp;
+  mpp *= k;
+  aim();
+  mx += dx * (old - mpp);
+  my += dy * (old - mpp);
+  aim();
+}
+$("area").addEventListener("pointerdown", e => { if (!fingers.size) moved = 0; fingers.set(e.pointerId, [e.clientX, e.clientY]); });
+addEventListener("pointermove", drag);
+for (const n of ["pointerup", "pointercancel"]) addEventListener(n, e => fingers.delete(e.pointerId));
+$("area").addEventListener("click", e => { const p = e.target.closest(".place"); if (p && moved < 8) choose(+p.dataset.i); });
+$("area").addEventListener("wheel", e => { e.preventDefault(); if (area) closer(e.deltaY > 0 ? 1.2 : 1 / 1.2, e.clientX, e.clientY); }, { passive: false });
+addEventListener("resize", () => { if (area && $("loc").open) aim(); });
+
 // -------------------------------------------------------------------- draw
 $("bars").onclick = () => {
   const off = document.body.classList.toggle("bare");

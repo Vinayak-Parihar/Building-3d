@@ -85,7 +85,47 @@ p { margin: 0; }
   border: solid var(--brown); border-width: 3px 3px 0 0; transform: rotate(-45deg) translate(-2px, 1px); }
 #fade { position: fixed; inset: 0; background: #1d0f0a; opacity: 0; pointer-events: none; transition: opacity .25s; }
 #fade.on { opacity: 1; }
-#status { position: fixed; top: 16px; right: 16px; max-width: 320px; padding: 8px 14px; border-radius: 8px; background: var(--ink); color: #fff; }
+
+/* location button and the map that it opens */
+#locbtn { position: fixed; top: 16px; right: 16px; width: 48px; height: 48px; padding: 0; border-radius: 50%; background: var(--brown); color: #fff; box-shadow: 0 4px 16px #2a140c59; }
+#locbtn svg { display: block; width: 26px; height: 26px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.tour #locbtn { right: 94px; top: 14px; }
+.bare #locbtn { visibility: hidden; }
+#loc { width: min(920px, calc(100vw - 24px)); height: min(720px, calc(100dvh - 24px)); max-width: none; max-height: none; padding: 14px; border: 0; border-radius: 16px;
+  background: var(--cream); color: inherit; box-shadow: 0 12px 50px #2a140c80; }
+#loc[open] { display: flex; flex-direction: column; gap: 10px; }
+#loc::backdrop { background: #1d0f0a99; }
+#loc header, #loc footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#loc h2 { margin: 0; font-size: 22px; line-height: 1.2; }
+#locclose { border: 1px solid var(--line); font-weight: 600; }
+#locmap { position: relative; flex: 1; min-height: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: #f3f0e8; }
+#area { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+#area:active { cursor: grabbing; }
+#area path { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+#area .park { fill: #cfe3bd; }
+#area .water { fill: #a9cfe6; }
+#area .river { stroke: #a9cfe6; stroke-width: 7; }
+#area .canal { stroke: #a9cfe6; stroke-width: 2; }
+#area .small { stroke: #fff; stroke-width: 1.6; }
+#area .mid { stroke: #fff; stroke-width: 4; }
+#area .main { stroke: #f2c879; stroke-width: 5; }
+#area .way { stroke: #1665b8; stroke-width: 4; opacity: .45; }
+#area .way.on { stroke-width: 6; opacity: 1; }
+#area .picked .way:not(.on), #area .picked .place:not(.on) text { display: none; }
+#area .place { cursor: pointer; }
+#area .place circle { fill: #1665b8; stroke: #fff; stroke-width: 2; }
+#area text { font-size: 13px; font-weight: 600; fill: var(--ink); stroke: #fff; stroke-width: 3.5; paint-order: stroke; stroke-linejoin: round; }
+#area .us path { fill: var(--brown); stroke: #fff; stroke-width: 2; }
+#area .us circle { fill: #fff; }
+#area .us text { font-size: 15px; font-weight: 700; text-anchor: middle; }
+#loczoom { position: absolute; top: 10px; right: 10px; display: grid; gap: 6px; }
+#loczoom button { width: 44px; padding: 0; font-size: 22px; line-height: 1; box-shadow: 0 2px 8px #0004; }
+#osm { position: absolute; right: 0; bottom: 0; padding: 2px 6px; background: #ffffffd9; color: var(--ink); font-size: 12px; }
+#places { flex: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 3px; }
+#places button { flex: none; border: 1px solid var(--line); }
+#places [aria-pressed=true] { background: #1665b8; border-color: #1665b8; color: #fff; }
+#gmaps { flex: none; display: flex; align-items: center; min-height: 44px; padding: 8px 16px; border-radius: 8px; background: var(--brown); color: #fff; font-weight: 600; text-decoration: none; }
+#status { position: fixed; top: 74px; right: 16px; max-width: 320px; padding: 8px 14px; border-radius: 8px; background: var(--ink); color: #fff; }
 .tour #status { top: 80px; }
 #status:empty { display: none; }
 
@@ -105,6 +145,7 @@ p { margin: 0; }
   #flats { flex: 1; min-width: 0; }
   #flats button { flex: 1; min-width: 0; padding: 2px; }
   #tourbar strong { font-size: 18px; }
+  #places { flex-wrap: nowrap; overflow-x: auto; }
   .bare #bars { align-self: end; }          /* a small Show button, not a tall one */
 }
 @media (max-width: 640px) {
@@ -112,5 +153,6 @@ p { margin: 0; }
   #tourbar strong { font-size: 16px; line-height: 1.2; max-width: calc(100vw - 260px); }
   #map { top: 68px; right: 12px; width: 150px; }
   #map.wide { width: 230px; }
+  .tour #locbtn { left: 12px; right: auto; top: 66px; }          /* no room beside Hide */
 }
 @media (prefers-reduced-motion: reduce) { #fade { transition: none; } }

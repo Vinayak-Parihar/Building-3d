@@ -14,7 +14,7 @@ p { margin: 0; }
 
 /* the three bars stand side by side at the bottom */
 #dock { position: fixed; left: 0; right: 0; bottom: 16px; width: max-content; max-width: calc(100vw - 24px); margin: 0 auto;
-  display: flex; gap: 10px; pointer-events: none; }
+  display: flex; gap: 10px; pointer-events: none; z-index: 1; }
 #dock > * { pointer-events: auto; }
 #sunbar, #panel { padding: 8px; border-radius: 16px; background: var(--cream); box-shadow: 0 8px 30px #2a140c59; display: flex; align-items: center; gap: 12px; }
 #sunbar { flex: 1 1 auto; min-width: 0; }
@@ -49,10 +49,12 @@ p { margin: 0; }
 #needle b { position: absolute; left: 0; right: 0; top: 1px; text-align: center; font-size: 13px; line-height: 16px; }
 #needle i { position: absolute; left: 50%; top: 17px; margin-left: -5px; border: solid transparent; border-width: 0 5px 18px; border-bottom-color: var(--brown); }
 
-#bars { flex: none; width: 68px; padding: 8px 0; border-radius: 16px; background: var(--cream); font-weight: 600; box-shadow: 0 8px 30px #2a140c59; }
+#bars { position: relative; z-index: 2; flex: none; width: 68px; padding: 8px 0; border-radius: 16px; background: var(--cream); font-weight: 600; box-shadow: 0 8px 30px #2a140c59; }
+#bars svg { display: block; width: 26px; height: 26px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.bare #bars .off { display: none; }         /* crossed eye = hide, open eye = show */
 .tour #bars { position: fixed; top: 16px; right: 16px; border-radius: 8px; }
-.bare #sunbar, .bare #panel, .bare #note { visibility: hidden; }   /* the Show button stays where Hide was */
-.bare #map, .bare #tourfoot, .tour #note { display: none; }
+.bare #sunbar, .bare #panel, .bare #note, .bare #map, .bare #tourfoot { visibility: hidden; }   /* the Show button stays where Hide was */
+.tour #note { display: none; }
 
 #tourbar { position: fixed; top: 16px; left: 16px; display: flex; align-items: center; gap: 14px; }
 #tourbar strong { color: #fff; font-size: 22px; text-shadow: 0 1px 6px #000a; }
@@ -87,10 +89,16 @@ p { margin: 0; }
 #fade.on { opacity: 1; }
 
 /* location button and the map that it opens */
-#locbtn { position: fixed; top: 16px; right: 16px; width: 48px; height: 48px; padding: 0; border-radius: 50%; background: var(--brown); color: #fff; box-shadow: 0 4px 16px #2a140c59; }
-#locbtn svg { display: block; width: 26px; height: 26px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+#locbtn, #dronebtn { position: fixed; top: 16px; right: 16px; width: 48px; height: 48px; padding: 0; border-radius: 50%; background: var(--brown); color: #fff; box-shadow: 0 4px 16px #2a140c59; }
+#locbtn svg, #dronebtn svg { display: block; width: 26px; height: 26px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 .tour #locbtn { right: 94px; top: 14px; }
-.bare #locbtn { visibility: hidden; }
+.bare #locbtn, .bare #dronebtn { opacity: 0; visibility: hidden; }
+#dronebtn { right: 74px; }
+#dronebtn[aria-pressed=true] { background: #fff; color: var(--brown); }
+.tour #dronebtn { display: none; }
+#dock, #locbtn, #dronebtn { transition: opacity .3s, visibility .3s; }
+.flying #dock, .flying #locbtn, .flying #dronebtn { opacity: 0; }
+.flying #dock > *, .flying #locbtn, .flying #dronebtn { pointer-events: none; }
 #loc { width: min(920px, calc(100vw - 24px)); height: min(720px, calc(100dvh - 24px)); max-width: none; max-height: none; padding: 14px; border: 0; border-radius: 16px;
   background: var(--cream); color: inherit; box-shadow: 0 12px 50px #2a140c80; }
 #loc[open] { display: flex; flex-direction: column; gap: 10px; }
@@ -128,6 +136,10 @@ p { margin: 0; }
 #status { position: fixed; top: 74px; right: 16px; max-width: 320px; padding: 8px 14px; border-radius: 8px; background: var(--ink); color: #fff; }
 .tour #status { top: 80px; }
 #status:empty { display: none; }
+/* a small building going up, floor by floor, while the big one loads */
+#status.wait::before { content: ""; display: inline-block; width: 14px; height: 20px; margin-right: 10px; vertical-align: -4px; background: repeating-linear-gradient(0deg, #e8a45c 0 3px, transparent 3px 4px); animation: storeys 1.4s steps(5, jump-none) infinite; }
+@keyframes storeys { from { clip-path: inset(80% 0 0); } to { clip-path: inset(0); } }
+@media (prefers-reduced-motion: reduce) { #status.wait::before { animation: none; } }
 
 @media (max-width: 1320px) {               /* too narrow for one line: time and Hide above, flats below */
   #dock { display: grid; grid-template-columns: 1fr auto; gap: 8px; bottom: 12px; }
@@ -155,4 +167,4 @@ p { margin: 0; }
   #map.wide { width: 230px; }
   .tour #locbtn { left: 12px; right: auto; top: 66px; }          /* no room beside Hide */
 }
-@media (prefers-reduced-motion: reduce) { #fade { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #fade, #dock, #locbtn, #dronebtn { transition: none; } }

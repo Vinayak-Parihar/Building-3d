@@ -309,7 +309,7 @@ orbit.target.copy(at(W / 2, 24, 40));
 orbit.enablePan = false;
 orbit.enableDamping = !matchMedia("(prefers-reduced-motion: reduce)").matches;
 orbit.maxPolarAngle = 1.5;              // stays above the neighbouring roofs and trees
-orbit.minDistance = 18;
+orbit.minDistance = 16;
 orbit.maxDistance = 110;
 orbit.addEventListener("change", () => dirty = true);
 
@@ -1236,10 +1236,10 @@ function stopDrone() {
   $("dronebtn").title = "Drone view";
 }
 function drone(seconds) {
-  const s = Math.min(.1, seconds), d = tour360, f = innerHeight / 2 / Math.tan(cam.fov * Math.PI / 360);
+  const s = Math.min(.1, seconds), d = tour360;
   d.t += s;
   d.speed += (1 - d.speed) * Math.min(1, s * .8);          // sets off gently
-  const far = Math.min(orbit.maxDistance, 1.1 * f * Math.max(28 / (innerHeight - covered() - 16), 22 / innerWidth) + 8);
+  const far = whole();
   const p = cam.position.clone().sub(orbit.target), q = new THREE.Spherical().setFromVector3(p), k = Math.min(1, s * .7) * d.speed;
   q.theta += s * d.speed * 2 * Math.PI / 40;
   q.radius += (far * (1.02 + .1 * Math.cos(d.t * .31)) - q.radius) * k;
@@ -1260,6 +1260,25 @@ $("dronebtn").onclick = () => {
 // (the same while they are hidden, so the building stays where it is)
 const covered = () => innerHeight - $("dock").getBoundingClientRect().top;
 
+// far enough for the whole building (about 28 m x 22 m) to fit above the panel
+function whole() {
+  const f = innerHeight / 2 / Math.tan(cam.fov * Math.PI / 360);
+  return Math.min(orbit.maxDistance, 1.1 * f * Math.max(28 / (innerHeight - covered() - 16), 22 / innerWidth) + 8);
+}
+// Zooming in goes to the chosen flat: the closer the camera, the more it looks at that floor. Zoomed out, at the whole building.
+const HEART = { 1: [28.5, 20], 2: [15.4, 20], 3: [W / 2, 37] };      // where to look, plan feet, between the flat and the middle
+const aimAt = new THREE.Vector3();
+function closeUp(seconds) {
+  if (!floor) return;
+  const far = whole(), k = soft(Math.max(0, Math.min(1, (.94 - cam.position.distanceTo(orbit.target) / far) / .42)));
+  aimAt.copy(TARGET).lerp(at(...HEART[flat], floor * 10 + 4.5), k).sub(orbit.target);
+  if (aimAt.lengthSq() < 1e-5) return;
+  aimAt.multiplyScalar(1 - Math.exp(-7 * Math.min(.1, seconds)));
+  orbit.target.add(aimAt);
+  cam.position.add(aimAt);                                // the same direction and distance, only moved along
+  dirty = true;
+}
+
 function frame([x, z] = [.45, 1]) {
   stopDrone();
   orbit.target.copy(floor ? TARGET : LOW);
@@ -1269,11 +1288,7 @@ function frame([x, z] = [.45, 1]) {
     dirty = true;
     return;
   }
-  // far enough for the whole building (about 28 m x 22 m) to fit above the panel
-  const f = innerHeight / 2 / Math.tan(cam.fov * Math.PI / 360);
-  const w = innerWidth, h = innerHeight - covered() - 16;
-  const far = Math.min(orbit.maxDistance, 1.1 * f * Math.max(28 / h, 22 / w) + 8);
-  const d = new THREE.Vector3(x, .24, z).normalize().multiplyScalar(far);
+  const d = new THREE.Vector3(x, .24, z).normalize().multiplyScalar(whole());
   cam.position.copy(orbit.target).add(d);
   orbit.update();
   dirty = true;
@@ -1825,6 +1840,7 @@ renderer.setAnimationLoop(now => {
   if (!room) streetLight(now);
   if (flight) fly((now - last) / 1000);
   else if (tour360 && !room) drone((now - last) / 1000);
+  else if (!room) closeUp((now - last) / 1000);
   last = now;
   if (!room && !flight) orbit.update();
   if (!dirty) return;                       // draw only when something changed: saves phone battery

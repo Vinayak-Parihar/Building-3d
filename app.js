@@ -294,7 +294,6 @@ const VEHICLES = [
     hood.add(mesh);
   };
   const col = new THREE.Color();
-  for (const x of [5, 16, 28, 38]) lit.push([GLASS, x - 2, 14, 9.2, x + 2, 14.4, 9.4, null, -1]);      // parking lights
   const placeBox = ([c, x0, y0, z0, x1, y1, z1, t]) => {
     s.set((x1 - x0) * FT, (z1 - z0) * FT, (y1 - y0) * FT);
     let x = (x0 + x1) / 2, y = (y0 + y1) / 2;
@@ -496,16 +495,49 @@ const lamps = [[at(W / 2, 16, 8), 34], [at(14, -40, 24), 60]].map(([p, power]) =
 // A lamp above every balcony door. 21 real lights would be too slow on a phone, so the building's own materials work out
 // the light: floors repeat every 10 ft and flat 101 mirrors 102, which leaves two balconies to look at.
 const balcony = { value: 0 };                             // strength, 0 by day
+// In the evening the lights come on one after another, each at its own moment, and go off the same way in the morning.
+const lights = { value: 0 };                              // 0 = all off, 1 = all on; moves towards lightsDue
+let lightsDue = 0;
+const lampOn = { value: new Float32Array(FLOORS * 3) };   // for every balcony: right, left, back, floor by floor
+const lampAt = Array.from({ length: FLOORS * 3 }, (_, i) => .05 + .85 * (i * 8 % (FLOORS * 3)) / (FLOORS * 3));
+const offPane = { value: new THREE.Color(0x2b3338) }, onPane = { value: new THREE.Color(0xffc877) };
+litPanes.onBeforeCompile = sh => {                        // windows of the neighbours
+  Object.assign(sh.uniforms, { lights, offPane, onPane });
+  sh.vertexShader = "varying float turnOn;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nturnOn = .03 + .9 * fract(sin(float(gl_InstanceID) * 12.9898 + 1.) * 43758.5453);");
+  sh.fragmentShader = "varying float turnOn; uniform float lights; uniform vec3 offPane, onPane;\n" + sh.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = mix(offPane, onPane, smoothstep(turnOn, turnOn + .04, lights));");
+};
+function setLights(value) {
+  lights.value = value;
+  const c = new THREE.Color(), night = sky.dusk.value;
+  lampAt.forEach((t, i) => {
+    const on = lampOn.value[i] = Math.max(0, Math.min(1, (value - t) / .04));
+    bulbs.setColorAt(i, c.setScalar(1 - .8 * night * (1 - on)));
+  });
+  bulbs.instanceColor.needsUpdate = true;
+  dirty = true;
+}
 const bulbs = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), FLOORS * 3);
 for (let f = 1, i = 0; f <= FLOORS; f++) for (const [x, y, w, d] of [[5, 3.45, 1.3, .3], [W - 5, 3.45, 1.3, .3], [3.2, 39.3, .3, 1.3]])
   bulbs.setMatrixAt(i++, new THREE.Matrix4().makeScale(w * FT, .4 * FT, d * FT).setPosition(at(x, y, f * 10 + 7.9)));
+bulbs.count = 0;                                          // each floor brings its own when it is up
 outside.add(bulbs);
+const tubes = new THREE.Group();                          // lights on the parking ceiling
+for (const x of [5, 16, 28, 38]) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(4 * FT, .2 * FT, .4 * FT), litPanes);
+  m.position.copy(at(x, 14.2, 9.3));
+  tubes.add(m);
+}
+tubes.visible = false;
+outside.add(tubes);
+const grown = { value: 0 };                               // height of the building so far, while it goes up
 function balconyLit(mat) {
   if (mat.name === "Balcony_Tile") mat.defines.ZIGZAG = "";      // black and cream tiles, sizes and colours as in the room photos
   mat.onBeforeCompile = sh => {
     sh.uniforms.balcony = balcony;
-    sh.vertexShader = "varying vec3 spot;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nspot = (modelMatrix * vec4(transformed, 1.)).xyz;");
-    sh.fragmentShader = "varying vec3 spot; uniform float balcony;\n" + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+    sh.uniforms.lampOn = lampOn;
+    sh.uniforms.grown = grown;
+    sh.vertexShader = "varying vec3 spot; uniform float grown;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.y = min(transformed.y, grown);").replace("#include <project_vertex>", "#include <project_vertex>\nspot = (modelMatrix * vec4(transformed, 1.)).xyz;");
+    sh.fragmentShader = `varying vec3 spot; uniform float balcony, lampOn[${FLOORS * 3}];\n` + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
       #ifdef ZIGZAG
         float turn = (abs(mod(spot.x, .15) - .075) - spot.z) / .085, soft = fwidth(turn);
         float black = mix(clamp((.25 - abs(fract(turn) - .75)) / max(soft, .001) + .5, 0., 1.), .5, smoothstep(.35, .9, soft));      // plain grey from far away
@@ -523,7 +555,7 @@ function balconyLit(mat) {
           vec3 l = (back ? vec3(1.7, 39.3, 7.7) : vec3(5., 1.9, 7.7)) - b, n = inverseTransformDirection(normal, viewMatrix);
           n = vec3(back ? n.x : n.x * side, -n.z, n.y);
           float d = length(l);
-          totalEmissiveRadiance += (diffuseColor.rgb * .8 + .13) * vec3(1., .72, .42) * balcony * (.25 + max(0., dot(n, l / d))) * step(0., dot(n, l)) / (1. + d * d * .07);
+          totalEmissiveRadiance += (diffuseColor.rgb * .8 + .13) * vec3(1., .72, .42) * balcony * lampOn[(int(level) - 1) * 3 + (back ? 2 : side > 0. ? 0 : 1)] * (.25 + max(0., dot(n, l / d))) * step(0., dot(n, l)) / (1. + d * d * .07);
         }
       }`);
   };
@@ -622,6 +654,83 @@ const LOOK = [
 ];
 const sunDir = new THREE.Vector3();
 let shadowDue = false, shadowAt = -1e9;                   // while the time changes, shadows follow about 12 times a second
+// Window glass: it mirrors the sky of the hour with roofs and trees along the horizon, more so at a flat angle, and each
+// sash leans a little differently. Behind it are curtains, some open and some closed; toilet windows are frosted.
+const sky = { top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, sunny: { value: new THREE.Color() }, sunAt: { value: new THREE.Vector3(0, 1, 0) }, dusk: { value: 0 }, lights };
+function panes(geo) {                                    // every pane is a box of 24 corners: place in it, size in feet, window number, frosted or not
+  if (geo.attributes.pane) return;
+  const p = geo.attributes.position, pane = new Float32Array(p.count * 4), sort = new Float32Array(p.count * 2), box = new THREE.Box3(), v = new THREE.Vector3(), size = new THREE.Vector3(), mid = new THREE.Vector3(), seen = [];
+  for (let i = 0; i < p.count; i += 24) {
+    box.makeEmpty();
+    for (let k = i; k < i + 24; k++) box.expandByPoint(v.fromBufferAttribute(p, k));
+    box.getSize(size).divideScalar(FT);
+    const along = size.x > size.z ? "x" : "z", low = box.min.y / FT;
+    box.getCenter(mid).setY(0);
+    const milky = size.y < 2.6 && low > 4;
+    let one = milky ? -1 : seen.findIndex(c => c.distanceTo(mid) < 3 * FT);      // the four panes of a balcony door belong together
+    if (one < 0) one = seen.push(mid.clone()) - 1;
+    for (let k = i; k < i + 24; k++) {
+      v.fromBufferAttribute(p, k);
+      pane.set([(v[along] - box.min[along]) / FT, (v.y - box.min.y) / FT, size[along], size.y], k * 4);
+      sort.set([one, milky ? 1 : 0], k * 2);      // 1 = frosted
+    }
+  }
+  geo.setAttribute("pane", new THREE.BufferAttribute(pane, 4));
+  geo.setAttribute("sort", new THREE.BufferAttribute(sort, 2));
+}
+function realGlass(mat) {
+  mat.side = THREE.FrontSide;
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, sky);
+    sh.vertexShader = "attribute vec4 pane; attribute vec2 sort; varying vec4 at4; varying vec2 sort2; varying vec3 spot;\n" + sh.vertexShader.replace("#include <project_vertex>",
+      "#include <project_vertex>\nat4 = pane; sort2 = sort; spot = (modelMatrix * vec4(transformed, 1.)).xyz;");
+    sh.fragmentShader = `varying vec4 at4; varying vec2 sort2; varying vec3 spot; uniform vec3 top, low, sunny, sunAt; uniform float dusk, lights;
+      float luck(float n) { return fract(sin(n * 91.345 + 4.7) * 47453.545); }
+      float wave(float x) { float i = floor(x), f = fract(x); return mix(luck(i), luck(i + 1.), f * f * (3. - 2. * f)); }
+      vec3 mirrored(vec3 r) {
+        float a = atan(r.z, r.x) * 9. + spot.x * .05 + spot.z * .05, h = r.y + spot.y * .003;
+        vec3 c = mix(low, top, smoothstep(.0, .4, r.y));
+        float puff = wave(a * .55 + 3.) * wave(a * 1.7 + r.y * 9.) * smoothstep(.12, .3, r.y) * (1. - smoothstep(.4, .75, r.y));
+        c = mix(c, mix(low, vec3(dot(low, vec3(.33))), .5) * 1.25, puff * 1.2);
+        float roofs = .05 + .13 * luck(floor(a * 1.3)), trees = .02 + .1 * wave(a * 2.2) + .025 * wave(a * 9.), soft = .012 + fwidth(h);
+        float light = dot(low, vec3(.33));
+        c = mix(c, mix(vec3(.5, .46, .41), vec3(.36, .33, .31), luck(floor(a * 1.3) + 9.)) * light, 1. - smoothstep(roofs - soft, roofs + soft, h));
+        c = mix(c, vec3(.1, .15, .07) * light, .85 * (1. - smoothstep(trees - soft, trees + soft, h)));
+        c = mix(c, vec3(.2, .19, .17) * light, 1. - smoothstep(-.22, -.05, h));
+        return c * .8 + sunny * (1. - dusk) * (14. * smoothstep(.9994, .9999, dot(r, sunAt)) + .5 * pow(max(0., dot(r, sunAt)), 60.));
+      }
+` + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+      float id = sort2.x + floor(spot.y / ${(10 * FT).toFixed(4)}) * 37., half_ = at4.z * .5, sash = at4.z > 2.6 ? step(half_, at4.x) : 0.;
+      bool frosted = sort2.y > .5;
+      float reach = luck(id) < .22 ? 1.02 : mix(.2, .62, luck(id + .3));                // how far each curtain is drawn
+      float side_ = min(at4.x, at4.z - at4.x), cloth = 1. - smoothstep(0., .05 + fwidth(side_), side_ - half_ * reach - .05 * sin(at4.y * 1.3 + id));
+      float fold = .5 + .5 * sin(at4.x * (15. + 5. * luck(id + 5.)) + 1.2 * wave(at4.x * 3. + id) + .15 * at4.y);
+      fold = mix(fold, .5, smoothstep(.1, .35, fwidth(at4.x)));
+      float tone = luck(id + .7);
+      vec3 weave = tone < .4 ? vec3(.74, .69, .6) : tone < .62 ? vec3(.62, .5, .38) : tone < .8 ? vec3(.5, .55, .57) : vec3(.55, .33, .27);
+      if (frosted) { diffuseColor = vec4(.5, .56, .56, .9); cloth = 0.; }
+      else {
+        diffuseColor.rgb = mix(vec3(.035, .05, .055), weave * (.4 + .45 * fold) * mix(1., .72, at4.y / at4.w), cloth);
+        diffuseColor.a = mix(mix(.62, .82, dusk), .95, cloth);
+      }
+      vec2 rim = min(at4.xy, at4.zw - at4.xy);
+      diffuseColor.rgb *= .55 + .45 * smoothstep(0., .3, min(rim.x, rim.y));          // shade of the frame`)
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+      totalEmissiveRadiance *= luck(id + 2.) < .3 ? vec3(.06) : frosted ? vec3(.55) : mix(.35 + .5 * at4.y / at4.w, .45 + .5 * fold, cloth) * mix(vec3(1.), weave * 1.5, cloth) * (.75 + .5 * luck(id + 3.)) * smoothstep(0., .04, lights - .03 - .9 * luck(id + 1.7));`)
+      .replace("#include <opaque_fragment>", `
+      vec3 out_ = normalize(cameraPosition - spot), n_ = inverseTransformDirection(normal, viewMatrix);
+      float bend = frosted ? 0. : 1., lean = id * 2. + sash;
+      n_ = normalize(n_ + bend * (vec3(luck(lean) - .5, luck(lean + .4) - .5, luck(lean + .8) - .5) * .05 + .006 * vec3(sin(at4.y * 2.1 + id), sin(at4.x * 2.7 + id * 2.), sin(at4.y * 1.7 + at4.x))));
+      float glance = 1. - max(0., dot(n_, out_)), shine = (frosted ? .05 : .17) + .78 * glance * glance * glance * glance * glance;
+      vec3 r_ = reflect(-out_, n_);
+      r_ = normalize(r_ + vec3(0., .16, 0.));                                          // the camera is mostly above: show some sky, not only ground
+      vec3 back_ = frosted ? mix(low, top, .4) : mirrored(r_);
+      float body = diffuseColor.a * (1. - shine);
+      diffuseColor.a = body + shine;
+      outgoingLight = (outgoingLight * body + back_ * shine) / diffuseColor.a;
+      #include <opaque_fragment>`);
+  };
+}
 function sunAt(hour) {
   const now = new Date(), day = Math.round((now - new Date(now.getFullYear(), 0, 0)) / 864e5), B = 2 * Math.PI * (day - 81) / 364;
   const equation = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
@@ -644,6 +753,11 @@ function setTime(hour) {
   disc.visible = h > -3;
   disc.position.copy(d);
   disc.material.color.copy(mix(a.sun, b.sun, t));
+  sky.top.value.copy(mix(a.top, b.top, t));
+  sky.low.value.copy(mix(a.low, b.low, t));
+  sky.sunny.value.copy(disc.material.color);
+  sky.sunAt.value.copy(d);
+  sky.dusk.value = night;
   if (h < -4) d.set(.45, .75, .5).normalize();            // moonlight
   else if (d.y < .07) { d.y = .07; d.normalize(); }
   sun.position.copy(sun.target.position).addScaledVector(d, 112);
@@ -652,10 +766,11 @@ function setTime(hour) {
   hemi.color.copy(mix(a.sky, b.sky, t));
   hemi.intensity = a.fill + (b.fill - a.fill) * t;
   ground.material.uniforms.tint.value.setHex(a.land, THREE.LinearSRGBColorSpace).lerp(new THREE.Color().setHex(b.land, THREE.LinearSRGBColorSpace), t);
-  litPanes.color.copy(mix(0x2b3338, 0xffc877, night));
+  lightsDue = Math.max(0, Math.min(1, (2 - h) / 14));
+  setLights(building && !room && !matchMedia("(prefers-reduced-motion: reduce)").matches ? lights.value : lightsDue);
   markMat.color.setRGB(.34 + .7 * night, .13 + .47 * night, .3 * night, THREE.SRGBColorSpace);
   shiny.forEach(([m, k]) => m.envMapIntensity = k * (1 - .88 * night));
-  glow.forEach(([m, k]) => m.emissiveIntensity = night * k);
+  glow.forEach(([m, k]) => m.emissiveIntensity = lightsDue || lights.value ? k : 0);
   lamps.forEach(l => l.intensity = l.power0 * night);
   balcony.value = 2 * night;
   bulbs.material.color.copy(mix(0xd8d6d0, 0xffe2b0, night)).multiplyScalar(1 + 1.5 * night);
@@ -683,6 +798,7 @@ const mark = new THREE.Group();
 // the chosen flat glows: whatever is drawn there gets brighter and warmer, with no colour laid over it
 const markMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending,
   blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
+mark.visible = false;                                     // until the building stands
 outside.add(mark);
 
 // floor 0 is the parking
@@ -726,13 +842,97 @@ $("flats").onclick = e => {
   // turn to the side the chosen flat can be seen from
   frame(SIDES[flat]);
 };
-$("enter").onclick = () => location.hash = flat === 1 ? "tour-hall" : `10${flat}-hall`;
+// "Inside" flies to the living room of the chosen flat: in at the big side window, or for flat 3 over the balcony
+const DOORWAY = { 1: [W, 28.6, 1], 2: [0, 28.6, -1], 3: [-1.2, 39.3, -1] };      // plan feet, and which way is out
+let flight = null, tour360 = null;
+function enter() {
+  const to = flat === 1 ? "tour-hall" : `10${flat}-hall`, n = `10${flat}`;
+  const inNow = () => { if (location.hash === "#" + to) route(); else location.hash = to; };
+  if (flight) return inNow();                              // pressed again: skip the flight
+  if (!building || !tours[n] || matchMedia("(prefers-reduced-motion: reduce)").matches) return inNow();
+  stopDrone();
+  if (rise) endRise();
+  openFlat(n);
+  const h = +$("clock").value;
+  setDark(h > 18.8 || h < 6);
+  texture("hall").catch(() => {});                         // the photo loads on the way
+  const [x, y, out] = DOORWAY[flat], z = floor * 10 + 5.2, mid = at(W / 2, y, 0);
+  const near = at(x + out * 20, y, z + 1), a = cam.position.clone().sub(mid), b = near.clone().sub(mid);
+  const turn0 = Math.atan2(a.z, a.x), ra = Math.hypot(a.x, a.z), rb = Math.hypot(b.x, b.z);
+  let by = Math.atan2(b.z, b.x) - turn0;
+  by = Math.atan2(Math.sin(by), Math.cos(by));             // the short way round the building
+  const pts = [cam.position.clone()];
+  for (let i = 1; i <= 8; i++) {
+    const k = i / 8, r = ra + (rb - ra) * k, t = turn0 + by * k;
+    pts.push(new THREE.Vector3(mid.x + r * Math.cos(t), a.y + (near.y - a.y) * k, mid.z + r * Math.sin(t)));
+  }
+  pts.push(at(x + out * 2.5, y, z));
+  const path = new THREE.CatmullRomCurve3(pts, false, "centripetal");
+  flight = { to: inNow, path, t: 0, time: 2.4 + .5 * Math.abs(by), from: orbit.target.clone(), look: at(x - out * 12, y, z), back: cam.position.clone(), near: cam.near };
+  orbit.enabled = false;
+  cam.near = .3;
+  cam.updateProjectionMatrix();
+  document.body.classList.add("flying");
+}
+const soft = t => t * t * (3 - 2 * t), gaze = new THREE.Vector3();
+function fly(seconds) {
+  const f = flight;
+  if (f.t >= 1) return;                                    // waiting for the room
+  f.t = Math.min(1, f.t + Math.min(.1, seconds) / f.time);
+  f.path.getPointAt(soft(f.t), cam.position);
+  cam.lookAt(gaze.lerpVectors(f.from, f.look, soft(Math.min(1, f.t * 1.5))));
+  dirty = true;
+  if (f.t > .9) $("fade").classList.add("on");
+  if (f.t === 1) f.to();
+}
+function land() {                                         // the outside view is again as it was before the flight
+  if (!flight) return;
+  cam.position.copy(flight.back);
+  orbit.target.copy(flight.from);
+  cam.near = flight.near;
+  cam.updateProjectionMatrix();
+  flight = null;
+  document.body.classList.remove("flying");
+  orbit.enabled = !room;
+  orbit.update();
+  dirty = true;
+}
+$("enter").onclick = enter;
+
+// Drone view: slowly round the building, rising and sinking, coming closer and moving away. A touch on the view ends it.
+function stopDrone() {
+  if (!tour360) return;
+  tour360 = null;
+  $("dronebtn").setAttribute("aria-pressed", false);
+  $("dronebtn").title = "Drone view";
+}
+function drone(seconds) {
+  const s = Math.min(.1, seconds), d = tour360, f = innerHeight / 2 / Math.tan(cam.fov * Math.PI / 360);
+  d.t += s;
+  d.speed += (1 - d.speed) * Math.min(1, s * .8);          // sets off gently
+  const far = Math.min(orbit.maxDistance, 1.1 * f * Math.max(28 / (innerHeight - covered() - 16), 22 / innerWidth) + 8);
+  const p = cam.position.clone().sub(orbit.target), q = new THREE.Spherical().setFromVector3(p), k = Math.min(1, s * .7) * d.speed;
+  q.theta += s * d.speed * 2 * Math.PI / 40;
+  q.radius += (far * (1.02 + .1 * Math.cos(d.t * .31)) - q.radius) * k;
+  q.phi += (Math.PI / 2 - .32 + .2 * Math.cos(d.t * .23) - q.phi) * k;
+  orbit.target.lerp(TARGET, k);
+  cam.position.setFromSpherical(q).add(orbit.target);
+  dirty = true;
+}
+$("dronebtn").onclick = () => {
+  if (tour360) return stopDrone();
+  if (flight || room) return;
+  tour360 = { t: 0, speed: 0 };
+  $("dronebtn").setAttribute("aria-pressed", true);
+  $("dronebtn").title = "Stop the drone view";
+};
 
 // height at the bottom of the screen taken by the floating bars
-const bare = () => document.body.classList.contains("bare");       // both bars hidden for a clear view
-const covered = () => bare() ? 0 : innerHeight - $("dock").getBoundingClientRect().top;
+// (the same while they are hidden, so the building stays where it is)
+const covered = () => innerHeight - $("dock").getBoundingClientRect().top;
 
 function frame([x, z] = [.45, 1]) {
+  stopDrone();
   orbit.target.copy(floor ? TARGET : LOW);
   if (!floor) {                              // close and low, always from the road
     cam.position.copy(LOW).add(new THREE.Vector3(x < 0 ? -.4 : .4, .17, 1).normalize().multiplyScalar(innerWidth < innerHeight ? 36 : 25));
@@ -751,6 +951,56 @@ function frame([x, z] = [.45, 1]) {
 }
 
 let building = null;
+// On opening, the building goes up part by part: parking, floors 1 to 7, terrace. The tall frames of the front are one
+// piece, so they are cut at the height reached.
+// The vehicles come last, one after another.
+const parked = [];                                        // for each vehicle: its place and the meshes it is made of
+let coming = -1;                                          // how many have come, with the part of the next one; -1 = not yet
+function showParked() {
+  const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+  parked.forEach(({ place, meshes }, n) => {
+    const k = Math.max(1e-6, 1 - (1 - Math.max(0, Math.min(1, coming - n))) ** 3);
+    place.decompose(p, q, s);
+    m.compose(p, q, s.setScalar(k));
+    meshes.forEach(([mesh, i]) => { mesh.setMatrixAt(i, m); mesh.instanceMatrix.needsUpdate = true; });
+  });
+  shadowDue = dirty = true;
+}
+function park(seconds) {
+  coming = room || matchMedia("(prefers-reduced-motion: reduce)").matches ? parked.length : Math.min(parked.length, coming + Math.min(.12, seconds) / .16);
+  showParked();
+}
+let rise = null;                                          // { parts, frames, i, t } while it goes up
+function startRise() {
+  const part = n => building.getObjectByName(n), names = ["Ground_Parking", ...Array.from({ length: FLOORS }, (_, i) => `Floor_${i + 1}`), "Terrace"];
+  rise = { parts: names.map(part), frames: part("Elevation"), i: 0, t: -1 };
+  if (room || matchMedia("(prefers-reduced-motion: reduce)").matches) return endRise();
+  rise.frames.traverse(o => o.castShadow = false);
+  rise.parts.forEach(p => p.scale.setScalar(1e-6));       // too small to see, but the graphics chip gets ready for all of it now
+}
+function endRise() {
+  rise.parts.forEach(p => p.scale.set(1, /^Floor/.test(p.name) ? 1.001 : 1, 1));      // 3 mm overlap closes hairline gaps between floors
+  rise.frames.traverse(o => o.castShadow = o.isMesh);
+  grown.value = 1e3;
+  bulbs.count = FLOORS * 3;
+  tubes.visible = mark.visible = true;
+  rise = null;
+  coming = 0;
+  shadowDue = dirty = true;
+}
+function grow(seconds) {
+  if (room) return endRise();
+  shadowDue = dirty = true;
+  if (rise.t < 0) { rise.t = 0; return; }                 // the first picture is slow: start counting after it
+  rise.t += Math.min(.12, seconds) / (rise.i ? .42 : .7);
+  const p = rise.parts[rise.i], k = 1 - (1 - Math.min(1, rise.t)) ** 3, tall = rise.i > FLOORS ? 25 : 10;
+  p.scale.set(1, Math.max(.001, k), 1);
+  grown.value = (rise.i * 10 + tall * k) * FT;
+  if (rise.t < 1) return;
+  if (!rise.i) tubes.visible = true; else bulbs.count = Math.min(rise.i, FLOORS) * 3;
+  rise.t = 1e-6;
+  if (++rise.i === rise.parts.length) endRise();
+}
 new GLTFLoader().setRequestHeader({ "Cache-Control": "no-cache" }).load(file("vehicles.glb"), g => {
   // a plain sky, bright horizon and dark ground for paint, glass and chrome to reflect
   const room = new THREE.Scene(), pmrem = new THREE.PMREMGenerator(renderer);
@@ -760,6 +1010,8 @@ new GLTFLoader().setRequestHeader({ "Cache-Control": "no-cache" }).load(file("ve
   const env = pmrem.fromScene(room, .02).texture, up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), done = {};
   for (const kind of new Set(VEHICLES.map(v => v[0]))) {
     const list = VEHICLES.filter(v => v[0] === kind);
+    const spot = list.map(([, x, y, a, z]) => ({ place: new THREE.Matrix4().compose(at(x, y, z), new THREE.Quaternion().setFromAxisAngle(up, a), one), meshes: [] }));
+    parked.push(...spot);
     g.scene.getObjectByName(kind).traverse(o => {
       if (!o.isMesh) return;
       const paint = o.material.name === "Paint";
@@ -769,8 +1021,9 @@ new GLTFLoader().setRequestHeader({ "Cache-Control": "no-cache" }).load(file("ve
         shiny.push([o.material, { Paint: .75, Glass: .5 }[o.material.name] ?? 1]);
       }
       const mesh = new THREE.InstancedMesh(o.geometry, done[o.material.name], list.length);
-      list.forEach(([, x, y, a, z, c], i) => {
-        mesh.setMatrixAt(i, new THREE.Matrix4().compose(at(x, y, z), new THREE.Quaternion().setFromAxisAngle(up, a), one));
+      list.forEach(([, , , , , c], i) => {
+        mesh.setMatrixAt(i, spot[i].place);
+        spot[i].meshes.push([mesh, i]);
         if (paint) mesh.setColorAt(i, new THREE.Color(c));
       });
       mesh.castShadow = mesh.receiveShadow = true;
@@ -778,6 +1031,7 @@ new GLTFLoader().setRequestHeader({ "Cache-Control": "no-cache" }).load(file("ve
       outside.add(mesh);
     });
   }
+  showParked();
   setTime(+$("clock").value);
 }, undefined, () => console.warn("vehicles.glb could not be loaded"));
 new GLTFLoader().setRequestHeader({ "Cache-Control": "no-cache" }).load(file("building.glb"), g => {
@@ -787,19 +1041,22 @@ new GLTFLoader().setRequestHeader({ "Cache-Control": "no-cache" }).load(file("bu
       let up = o;
       while (up && !/^Floor_\d$/.test(up.name)) up = up.parent;
       o.material = o.material.clone();
+      panes(o.geometry);
+      realGlass(o.material);
       o.material.emissive.set(0xffb763);
       glow.push([o.material, up ? [.75, .4, .65, .2, .7, .5, .3][up.name.slice(-1) - 1] : .3]);
     }
-    if (/^Floor_\d$/.test(o.name)) o.scale.y *= 1.001;       // 3 mm overlap closes hairline gaps between floors
     if (!o.isMesh) return;
     if (o.material.name !== "Glass") balconyLit(o.material);
     o.castShadow = !o.material.transparent;
     o.receiveShadow = true;
   });
   outside.add(building);
+  startRise();
   setTime(+$("clock").value);
+  $("status").classList.remove("wait");
   if (!room) $("status").textContent = "";
-}, undefined, () => $("status").textContent = "The building could not be loaded. Reload the page to try again.");
+}, undefined, () => $("status").classList.remove("wait") || ($("status").textContent = "The building could not be loaded. Reload the page to try again."));
 
 // a tap (not a drag) on the building picks the flat behind that point
 const ray = new THREE.Raycaster();
@@ -875,6 +1132,7 @@ async function go(name, stay = false) {                   // stay: same room by 
   try { [t] = await Promise.all([texture(name), wait(250)]); }
   catch {
     if (mine !== ticket) return;
+    land();
     $("fade").classList.remove("on");
     $("status").textContent = `${r.name} could not be loaded. Choose the room again to retry.`;
     return;
@@ -883,6 +1141,7 @@ async function go(name, stay = false) {                   // stay: same room by 
   pano.uniforms.map.value = t;
   const o = point(r.eye);
   room = name;
+  land();
   if (!stay) {
     const d = point(r.look).sub(o);
     yaw = Math.atan2(d.x, -d.z);
@@ -990,7 +1249,8 @@ function show(tour) {
   $("tourbar").hidden = $("tourfoot").hidden = !tour;
   $("map").toggleAttribute("hidden", !tour || !mapOn);
   orbit.enabled = !tour;
-  if (!tour) { room = null; ticket++; spots = []; $("spots").replaceChildren(); $("fade").classList.remove("on"); if (building) $("status").textContent = ""; resize(); }
+  if (tour) stopDrone();
+  if (!tour) { room = null; land(); orbit.enabled = true; ticket++; spots = []; $("spots").replaceChildren(); $("fade").classList.remove("on"); if (building) $("status").textContent = ""; resize(); }
   dirty = true;
 }
 function route() {
@@ -1015,6 +1275,8 @@ function zoom(k) { eye.fov = Math.max(35, Math.min(90, eye.fov * k)); eye.update
 const touches = new Map();
 let gap = 0;
 canvas.addEventListener("pointerdown", e => {
+  if (flight) return;
+  stopDrone();
   down = touches.size ? null : [e.clientX, e.clientY];
   touches.set(e.pointerId, [e.clientX, e.clientY]);
   gap = 0;
@@ -1039,11 +1301,13 @@ for (const n of ["pointerup", "pointercancel"]) canvas.addEventListener(n, e => 
   if (n === "pointerup" && !room && down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) pick(e);
   down = null;
 });
-canvas.addEventListener("wheel", e => { if (room) { e.preventDefault(); zoom(e.deltaY > 0 ? 1.08 : .93); } }, { passive: false });
+canvas.addEventListener("wheel", e => { stopDrone(); if (room) { e.preventDefault(); zoom(e.deltaY > 0 ? 1.08 : .93); } }, { passive: false });
 canvas.addEventListener("keydown", e => {
   const k = { ArrowLeft: [-.12, 0], ArrowRight: [.12, 0], ArrowUp: [0, .1], ArrowDown: [0, -.1] }[e.key];
   if (!k) return;
   e.preventDefault();
+  if (flight) return;
+  stopDrone();
   if (room) turn(...k);
   else { cam.position.sub(orbit.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), k[0]).add(orbit.target); orbit.update(); dirty = true; }
 });
@@ -1142,11 +1406,64 @@ $("area").addEventListener("wheel", e => { e.preventDefault(); if (area) closer(
 addEventListener("resize", () => { if (area && $("loc").open) aim(); });
 
 // -------------------------------------------------------------------- draw
+const shrinks = [];                                       // animations of the last press
 $("bars").onclick = () => {
   const off = document.body.classList.toggle("bare");
-  $("bars").textContent = off ? "Show" : "Hide";
+  $("bars").title = off ? "Show" : "Hide";
   $("bars").setAttribute("aria-label", off ? "Show the floating bars" : "Hide the floating bars");
-  resize();
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  // Hide: the buttons on both bars go one by one from the left, and the bars get shorter with them, until only the compass
+  // and "Inside" are left. These line up beside this button and slide in behind it. What has passed the middle of the
+  // button is cut off. Inside a flat the room bar and the map slide in whole. Show plays the same backwards.
+  const begin = shrinks[0]?.playState === "running" ? shrinks[0].effect.getTiming().duration - shrinks[0].currentTime : 0;      // pressed again half way: turn back from there
+  shrinks.forEach(x => x.cancel());
+  shrinks.length = 0;
+  const lead = room ? 0 : 640, time = lead + (room ? 720 : 620), steps = 60, pad = 8;
+  const run = (el, frames) => {
+    const x = el.animate(frames, { duration: time, direction: off ? "normal" : "reverse" });
+    x.currentTime = begin;
+    shrinks.push(x);
+  };
+  const box = $("bars").getBoundingClientRect(), slot = box.left + box.width / 2;
+  const low = box.height > 80 ? 44 : box.height, middle = box.bottom - low / 2;      // on a phone the button is tall while the bars are shown
+  run($("bars"), [{ scale: 1 }, { scale: 1, offset: .75 }, { scale: 1.12, offset: .92 }, { scale: 1 }]);      // it swallows them
+  run($("note"), [{ opacity: 1, visibility: "visible" }, { opacity: 0, offset: .3 }, { opacity: 0 }]);
+  const last = $("enter").hidden ? $("parking") : $("enter"), line = [];
+  let edge = box.left - 4;                                 // where the next one waits in line
+  for (const [el, stays] of room ? [[$("tourfoot")], [$("map")]] : [[$("panel"), last], [$("sunbar"), $("compass")]]) {
+    const r = el.getBoundingClientRect();
+    if (!r.width) continue;
+    let c = r;                                             // the part that is left at the end
+    const cuts = [[0, 0]];                                 // moment, and how much of the left side is gone
+    if (stays) {
+      const q = stays.getBoundingClientRect();
+      c = new DOMRect(q.left - pad, q.top - pad, q.width + 2 * pad, q.height + 2 * pad);
+      const go = [...el.querySelectorAll("button, input, output")].filter(e => e !== stays && !e.closest("[hidden]"))
+        .map(e => [e, e.getBoundingClientRect().left]).sort((m, n) => m[1] - n[1]);
+      const each = .24, wait = (1 - each) / Math.max(1, go.length - 1);
+      cuts.push([each * .4, 0]);
+      go.forEach(([e], i) => {
+        const from = i * wait * lead / time, to = (i * wait + each) * lead / time;
+        run(e, [{ opacity: 1, scale: 1 }, { opacity: 1, scale: 1, offset: from }, { opacity: 0, scale: .3, offset: to }, { opacity: 0, scale: .3 }]);
+        cuts.push([i * wait + each, Math.max(0, (go[i + 1]?.[1] - pad || c.left) - r.left)]);
+      });
+    }
+    const m = new DOMMatrix(getComputedStyle(el).transform), k = Math.min(1, .8 * low / c.height);      // two of them are centred with a transform
+    line.push({ el, r, c, m, k, edge, cuts });
+    edge -= c.width * k + 6;
+  }
+  const way = slot - edge;
+  for (const { el, r, c, m, k, edge, cuts } of line) run(el, Array.from({ length: steps + 1 }, (_, i) => {
+    const now = i / steps * time, p = lead ? Math.min(1, now / lead) : 1, t = Math.max(0, (now - lead) / (time - lead));
+    const f = soft(Math.min(1, t / .45)), size = 1 + (k - 1) * f, right = c.right + (edge - c.right) * f + Math.max(0, (t - .36) / .64) ** 1.6 * way;
+    const x = right - c.width * size / 2, y = c.top + c.height / 2 + (middle - c.top - c.height / 2) * f;
+    const ox = c.left + c.width / 2 - r.left - r.width / 2, oy = c.top + c.height / 2 - r.top - r.height / 2;
+    const j = cuts.findIndex(q => q[0] >= p), [t1, x1] = cuts[j] ?? cuts.at(-1), [t0, x0] = cuts[j - 1] ?? [t1, x1];
+    const left = t1 > t0 ? x0 + (x1 - x0) * (p - t0) / (t1 - t0) : x1, v = soft(Math.max(0, (p - .6) / .4));
+    const side = (r.right - c.right) * v + (f < 1 ? 0 : Math.max(0, (right - slot) / size)), whole = !left && !side ? -40 : 0;      // -40 keeps the shadow
+    return { translate: `${x - r.left - r.width / 2 + m.e * (1 - size) - size * ox}px ${y - r.top - r.height / 2 + m.f * (1 - size) - size * oy}px`, scale: size, visibility: "visible",
+      clipPath: `inset(${(c.top - r.top) * v + whole}px ${Math.min(side, r.width) + whole}px ${(r.bottom - c.bottom) * v + whole}px ${left + whole}px round ${16 - whole}px)` };
+  }));
 };
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -1165,15 +1482,23 @@ const v = new THREE.Vector3();
 let last = 0, drawn = 0, slow = 0, count = 0;
 const sharp = r => { if (renderer.getPixelRatio() !== r) renderer.setPixelRatio(r); };
 renderer.setAnimationLoop(now => {
-  if (playing && !room) {                      // the whole day in about 20 seconds
-    playing += Math.min(.1, (now - last) / 1000) * .8;
+  if (playing && !room) {                      // the whole day in about 25 seconds, slower while the lights come on
+    playing += Math.min(.1, (now - last) / 1000) * (lightsDue > 0 && lightsDue < 1 ? .3 : .8);
     clouds.move(Math.min(.1, (now - last) / 1000));
     if (playing >= 21) { play(false); setTime(21); } else setTime(playing);
   }
+  if (rise) grow((now - last) / 1000);
+  else if (coming >= 0 && coming < parked.length) park((now - last) / 1000);
+  if (!room && lights.value !== lightsDue) {
+    const step = Math.min(.1, (now - last) / 1000) / 3.5;
+    setLights(lights.value + Math.max(-step, Math.min(step, lightsDue - lights.value)));
+  }
+  if (flight) fly((now - last) / 1000);
+  else if (tour360 && !room) drone((now - last) / 1000);
   last = now;
-  if (!room) orbit.update();
+  if (!room && !flight) orbit.update();
   if (!dirty) return;                       // draw only when something changed: saves phone battery
-  if (LITE && !room && building) {          // average time per picture over a steady movement
+  if (LITE && !room && building && !rise && coming >= parked.length) {          // average time per picture over a steady movement
     if (now - drawn > 400) slow = count = 0;
     else { slow += now - drawn; count++; }
     if (count === 40) {

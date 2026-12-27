@@ -27,6 +27,7 @@
 | 11 | Location map | वर उजवीकडे location चे बटण. खरे रस्ते आणि जवळच्या 4 ठिकाणांपासूनचा (Hotel Jatra, Bali Mandir, Amrutdham, K.K. Wagh College) गाडीचा मार्ग (OpenStreetMap; नकाशावरचे श्रेय काढू नका). Google Maps चे बटण user च्या current location पासून building चे directions उघडते. | `location_map.py`, `web/map.json` |
 | 12 | उघडताना animation, खिडक्यांच्या काचा | Page उघडल्यावर आधी parking, मग मजला 1 ते 7, terrace आणि शेवटी गाड्या. काचेत आकाश व परिसराचे (अंदाजे) reflection, मागे पडदे; toilet ची काच धूसर. | `web/app.js` (`startRise`, `park`, `realGlass`) |
 | 13 | Flat मध्ये उडत जाणे, camera view, रात्रीचे दिवे | "Inside" दाबल्यावर camera निवडलेल्या flat च्या hall पर्यंत जातो (पुन्हा दाबले की लगेच आत). वर उजवीकडच्या camera बटणाने building भोवती फेरी; view ला हात लावला की थांबते. संध्याकाळी दिवे एक एक करून लागतात. | `web/app.js` (`enter`, `drone`, `setLights`) |
+| 14 | रस्त्यावरचे दिवे | विजेच्या खांबांवर दिवे; उजेड फक्त रस्त्यावर, building वर नाही. रात्री मधूनच एखादा दिवा लुकलुकतो किंवा काही सेकंद बंद पडतो. | `web/app.js` (`street`, `streetLight`) |
 | 10 | Render kit | दुसऱ्या machine वर 4K photos बनवण्यासाठी. Textures आत pack केल्या आहेत. | `render_kit/` |
 
 Flat 101 चे 8 view: hall, kitchen, passage, bedroom 1, balcony, bedroom 2, attached toilet, common toilet.

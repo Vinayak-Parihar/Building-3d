@@ -217,7 +217,14 @@ if NIGHT:
     # a dark blue sky with faint clouds, and light in the neighbours' windows
     wt = bpy.context.scene.world.node_tree
     bg = wt.nodes["Background"]
-    im = bg.inputs[0].links[0].from_node
+    im = next(n for n in wt.nodes if n.type == "TEX_ENVIRONMENT")
+    for l in list(bg.inputs[1].links):
+        wt.links.remove(l)
+    for o in bpy.data.objects:                   # daytime sun off, the lamps that rest by day on
+        if o.type == "LIGHT" and o.data.type == "SUN":
+            o.hide_render = True
+        elif o.get("night_only"):
+            o.hide_render = False
     bw, tint_ = wt.nodes.new("ShaderNodeRGBToBW"), wt.nodes.new("ShaderNodeVectorMath")
     low = wt.nodes.new("ShaderNodeMath")
     low.operation, low.inputs[1].default_value = "MINIMUM", 1.5        # the sun in the picture must not shine at night

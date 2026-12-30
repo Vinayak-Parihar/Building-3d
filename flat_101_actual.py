@@ -28,6 +28,7 @@ B.BAL_DOOR, B.WASH_WALL = ("gap", 3.3, 6.7), False
 T.FLAT = "102" if "--flat" in sys.argv and sys.argv[sys.argv.index("--flat") + 1] == "102" else "101"
 T.BLEND, T.SAMPLES = f"flat_{T.FLAT}_actual.blend", 20
 COOL = (1, .95, .88)
+SUN, SKY_SEEN, SKY_LIGHT = 11, 1.2, 4.8         # daylight is much stronger than the room lamps
 BEAM = 8.3                                       # underside of the beam between hall and kitchen
 
 
@@ -70,15 +71,117 @@ def speckle_mat(name, base, spot):
     return m
 
 
+def lived_in(m, tone, rough, bumps, tile=None, grout=.92):
+    """Uneven colour, shine and surface (values: realistic-scene-notes/materials.md).
+
+    tone = how much the colour drifts, rough = (shiniest, dullest), bumps = (waves per metre, height in metres) each.
+    Keep rough on one side of .27: the denoiser treats the two sides differently and draws an outline between them.
+    tile = (w, h) in metres gives every floor tile its own shade and a slight tilt, so reflections break at the joints.
+    """
+    nt = m.node_tree
+    n, ln, b = nt.nodes, nt.links.new, nt.nodes["Principled BSDF"]
+    co = n.new("ShaderNodeTexCoord").outputs["Object"]
+
+    def noise(scale, detail=3):
+        q = n.new("ShaderNodeTexNoise")
+        q.inputs["Scale"].default_value, q.inputs["Detail"].default_value = scale, detail
+        ln(co, q.inputs["Vector"])
+        return q.outputs["Fac"]
+
+    def span(src, lo, hi, a=.3, z=.7):
+        q = n.new("ShaderNodeMapRange")
+        for k, v in (("From Min", a), ("From Max", z), ("To Min", lo), ("To Max", hi)):
+            q.inputs[k].default_value = v
+        ln(src, q.inputs["Value"])
+        return q.outputs["Result"]
+
+    def vec(op, x, y):
+        q = n.new("ShaderNodeVectorMath")
+        q.operation = op
+        ln(x, q.inputs[0])
+        if isinstance(y, tuple):
+            q.inputs[1].default_value = y
+        else:
+            ln(y, q.inputs["Scale" if op == "SCALE" else 1])
+        return q.outputs[0]
+
+    base, normal = b.inputs["Base Color"], b.inputs["Normal"]
+    if base.links:
+        col = base.links[0].from_socket
+    else:
+        q = n.new("ShaderNodeRGB")
+        q.outputs[0].default_value = base.default_value
+        col = q.outputs[0]
+    col = vec("SCALE", col, span(noise(.7), 1 - tone, 1 + tone))
+    shine = span(noise(1.7, 6), *rough)
+    if tile:
+        rnd = n.new("ShaderNodeTexWhiteNoise")
+        rnd.noise_dimensions = "2D"
+        brick = next(q for q in n if q.type == "TEX_BRICK")
+        flat = brick.inputs["Vector"].links[0].from_socket       # already turned upright for wall tiles
+        ln(vec("FLOOR", vec("DIVIDE", flat, (*tile, 1)), (0, 0, 0)), rnd.inputs["Vector"])
+        col = vec("SCALE", col, span(rnd.outputs["Value"], .94, 1.06, 0, 1))
+        joint = n.new("ShaderNodeMix")
+        ln(brick.outputs["Fac"], joint.inputs[0])
+        ln(shine, joint.inputs[2])
+        joint.inputs[3].default_value = grout
+        shine = joint.outputs[0]
+    ln(col, base)
+    ln(shine, b.inputs["Roughness"])
+    for scale, height in bumps:
+        bp = n.new("ShaderNodeBump")
+        bp.inputs["Strength"].default_value, bp.inputs["Distance"].default_value = 1, height
+        ln(noise(scale, 2), bp.inputs["Height"])
+        if normal.links:
+            ln(normal.links[0].from_socket, bp.inputs["Normal"])
+        ln(bp.outputs[0], normal)
+    if tile:
+        lean = vec("MULTIPLY", vec("SUBTRACT", rnd.outputs["Color"], (.5, .5, .5)), (.006, .006, .006))
+        ln(vec("NORMALIZE", vec("ADD", normal.links[0].from_socket, lean), (0, 0, 0)), normal)
+    return m
+
+
+def stain(m, at, reach, color, amount, dull, scale):
+    """Patchy marks round one spot, after lived_in: at and reach in plan feet, dull = extra roughness."""
+    nt = m.node_tree
+    n, ln, b = nt.nodes, nt.links.new, nt.nodes["Principled BSDF"]
+    co, far, nz, near, spots, k, add, fac = (n.new("ShaderNode" + q) for q in (
+        "TexCoord", "VectorMath", "TexNoise", "MapRange", "MapRange", "Math", "Math", "Math"))
+    mix = n.new("ShaderNodeMix")
+    far.operation, far.inputs[1].default_value = "DISTANCE", Vector(at) * FT
+    nz.inputs["Scale"].default_value, nz.inputs["Detail"].default_value = scale, 5
+    for q, a, z in ((near, reach * FT, reach * FT * .2), (spots, .3, .75)):
+        q.interpolation_type = "SMOOTHSTEP"
+        q.inputs["From Min"].default_value, q.inputs["From Max"].default_value = a, z
+    ln(co.outputs["Object"], far.inputs[0])
+    ln(co.outputs["Object"], nz.inputs["Vector"])
+    ln(far.outputs["Value"], near.inputs["Value"])
+    ln(nz.outputs["Fac"], spots.inputs["Value"])
+    k.operation = fac.operation = "MULTIPLY"
+    ln(near.outputs["Result"], k.inputs[0])
+    ln(spots.outputs["Result"], k.inputs[1])
+    ln(k.outputs[0], fac.inputs[0])
+    fac.inputs[1].default_value = amount
+    mix.data_type, mix.inputs[7].default_value = "RGBA", (*color, 1)
+    ln(fac.outputs[0], mix.inputs[0])
+    ln(b.inputs["Base Color"].links[0].from_socket, mix.inputs[6])
+    ln(mix.outputs[2], b.inputs["Base Color"])
+    add.operation, add.inputs[1].default_value = "MULTIPLY_ADD", dull
+    ln(k.outputs[0], add.inputs[0])
+    ln(b.inputs["Roughness"].links[0].from_socket, add.inputs[2])
+    ln(add.outputs[0], b.inputs["Roughness"])
+
+
 _design_materials = T.make_materials
 
 
 def make_materials():
     _design_materials()
-    grey = tile_mat("Floor_Grey", 1.2, .6, (.42, .43, .44), (.27, .28, .29), .28, marble=.12)
+    grey = lived_in(tile_mat("Floor_Grey", 1.2, .6, (.42, .43, .44), (.27, .28, .29), marble=.12),
+                    .06, (.06, .16), ((2.5, .0006),), tile=(1.2, .6))
     zig = zigzag_mat("Zigzag_Tile", (.66, .63, .56), (.035, .04, .045))
     B.M.update({
-        "wall": new_mat("Cream_Paint", (.87, .81, .66), .8),
+        "wall": lived_in(new_mat("Cream_Paint", (.80, .745, .61)), .07, (.40, .66), ((1.3, .03), (60, .002))),
         "floor": grey, "parquet": grey, "balcony": zig,
         "tile": tile_mat("Toilet_Floor", .6, .6, (.10, .10, .105), (.05, .05, .05), .4),
         "frame": new_mat("Aluminium_White", (.74, .74, .73), .35),
@@ -89,9 +192,10 @@ def make_materials():
         "zigzag": zig, "grey": grey,
         "ceil_brown": new_mat("Ceiling_Brown", (.27, .085, .027), .6),
         "wood_tile": tex_mat("Wood_Look_Tile", "laminate_floor_02", 2.2, (1, .60, .36), rough=.22, bump=.02),
-        "maroon": speckle_mat("Maroon_Granite", (.040, .009, .009), (.105, .032, .028)),
+        "maroon": lived_in(speckle_mat("Maroon_Granite", (.030, .007, .007), (.055, .015, .013)), .1, (.08, .16), ()),
         "black_granite": speckle_mat("Black_Granite", (.012, .012, .013), (.05, .05, .05)),
-        "kitchen_tile": tile_mat("Kitchen_Tile", 1.2, .6, (.72, .66, .55), (.10, .09, .08), .1, wall=True, marble=.12),
+        "kitchen_tile": lived_in(tile_mat("Kitchen_Tile", 1.2, .6, (.72, .66, .55), (.10, .09, .08), wall=True, marble=.12),
+                                 .04, (.07, .16), ((2.5, .0006),), tile=(1.2, .6)),
         "white_tile": tile_mat("White_Marble_Tile", 1.2, .6, (.80, .80, .79), (.05, .05, .05), .1, wall=True, marble=.45),
         "grey_tile": tile_mat("Grey_Toilet_Tile", 1.2, .6, (.47, .48, .48), (.04, .04, .04), .12, wall=True, marble=.30),
         "teak": tex_mat("Teak", "dark_wood", .9, (.95, .58, .28), rot=(0, q, 0), rough=.35, bump=.05, sat=.6, gain=1.8),
@@ -104,16 +208,29 @@ def make_materials():
         "plastic": new_mat("White_Plastic", (.85, .85, .84), .3),
         "greens": new_mat("Ground", (.13, .15, .07), 1),
     })
+    lived_in(P["sage"], .05, (.30, .44), ((2, .0008),))
+    lived_in(P["white_lam"], .04, (.30, .42), ())
+    lived_in(P["oak"], .08, (.34, .52), ())
+    lived_in(P["steel"], .03, (.30, .40), ())
+    lived_in(P["black_metal"], .1, (.30, .50), ())
+    # cooking oil on the tiles behind the stove, dried water round the sink and the tap
+    back, white = B.Y3 - I, (.80, .78, .72)
+    stain(P["kitchen_tile"], (8.4, back, 3.6), 1.9, (.60, .43, .22), .22, .10, 9)
+    stain(P["kitchen_tile"], (5.05, back, 3.2), 1.3, white, .12, .10, 45)
+    stain(P["maroon"], (5.05, back - 1, 2.8), 1.5, white, .006, .10, 45)
 
 
 T.make_materials = make_materials
 
 
 # ------------------------------------------------------------------ pieces
-def panel_light(x, y, z, power=22):
+def panel_light(x, y, z, power=22, night_only=False):
     rbox("white_metal", x - .24, y - .24, z - .025, x + .24, y + .24, z, .005, coll="Ceiling")
-    rbox("panel_light", x - .2, y - .2, z - .03, x + .2, y + .2, z - .02, 0, coll="Ceiling")
-    area_light((x, y, z - .05), (.4, .4), power, color=COOL, name="Panel_Light")
+    glow = rbox("panel_light", x - .2, y - .2, z - .03, x + .2, y + .2, z - .02, 0, coll="Ceiling")
+    lamp = area_light((x, y, z - .05), (.4, .4), power, color=COOL, name="Panel_Light")
+    if night_only:                               # switched on by outside/outside.py for the night photos
+        for o in (glow, lamp):
+            o["night_only"] = o.hide_render = True
 
 
 def tube_light(w, u, z=7.8, power=30):
@@ -241,7 +358,7 @@ def hall(_):
         rbox("ceil_brown", a[0], a[1], z0, a[2], a[3], CEIL, 0, coll="Ceiling")
     for x in (3.2, 9.5, 15.8):
         for y in (y0 + w / 2, y1 - w / 2):
-            panel_light(x, y, z0)
+            panel_light(x, y, z0, night_only=True)
     # brown frame in the middle, crossed by two pairs of white bars
     cx, cy, a, b = (x0 + x1) / 2, (y0 + y1) / 2, 1.75, .75
     z = CEIL - .28
@@ -270,17 +387,30 @@ def hall(_):
     asset("potted_plant_04", c + 3.1, y0 + .95, 2.26)
     rbox("rug_dark", 2.9, 26.6, .03, 11.1, 32.3, .055, .01)
     rbox("rug", 3.2, 26.9, .03, 10.8, 32.0, .07, .01)
+    before = set(T.COLL["Interior"].objects)
     sofa(3.1, 10.9, y1 - .05)
+    new = [o for o in T.COLL["Interior"].objects if o not in before]
+    # nobody keeps cushions in a straight line: (turn in degrees, shift in feet), left to right
+    backs = [o for o in new if o.name.startswith("Cushion") and o.location.length]
+    for o, (turn, dx) in zip(backs, ((1.6, .02), (-2.4, -.02), (1.1, 0)), strict=True):
+        o.matrix_basis = o.matrix_basis @ Matrix.Rotation(math.radians(turn), 4, "Y")
+        o.location.x += dx * FT
+    for o, (turn, dx, dz) in zip([o for o in new if o.name.startswith("Pillow")],
+                                 ((9, -.05, .05), (-16, .1, .09), (-12, -.1, .07)), strict=True):
+        o.matrix_basis = o.matrix_basis @ Matrix.Rotation(math.radians(turn), 4, "Z")
+        o.location += Vector((dx, 0, dz)) * FT
     asset("coffee_table_round_01", 6.9, 28.9, .07, 0, .85)
     asset("potted_plant_04", 6.9, 28.9, 1.45, 40)
     asset("potted_plant_01", 1.7, 32.7, .03, 0, 1.0)
-    asset("modern_arm_chair_01", 13.0, 31.7, .03, -38)
+    asset("modern_arm_chair_01", 12.8, 31.5, .03, -30)
     for i, u in enumerate((5.6, 8.4)):
         T.framed_art(N, u, 5.6, 1.9, 2.5, ("art1", "art2")[i])
     a, b = B.SIDE_WIN[1]
     tube("black_metal", [(x0 + .4, a - 1.1, 7.75), (x0 + .4, b + 1.1, 7.75)], .035, smooth=False)
-    curtain("drape", "y", x0 + .4, a - 1.1, a - .1, z1=7.9)
-    curtain("drape", "y", x0 + .4, b + .1, b + 1.1, z1=7.9)
+    # one curtain is pulled a little further than the other, and both hang slightly askew
+    for p, q, lean in ((a - 1.1, a + .2, -.16), (b + .25, b + 1.1, -.1)):
+        for v in curtain("drape", "y", x0 + .4, p, q, z1=7.9).data.vertices:
+            v.co.y += lean * FT * max(0, 1 - v.co.z / (7.9 * FT)) ** 1.5
 
 
 def counter(w, u0, u1, depth, sink=None):
@@ -386,8 +516,8 @@ def kitchen(_):
         F.box("chrome", .14, .20, 2.2, 2.25, z0, z1, bevel=.02)
         for z in (z0 + .05, z1 - .09):
             F.box("chrome", .15, .19, 2.14, 2.22, z, z + .04, bevel=0)
-    panel_light(5.5, 19.8, CEIL, 34)
-    panel_light(11.6, 19.8, CEIL, 26)
+    panel_light(5.5, 19.8, CEIL, 34, night_only=True)
+    panel_light(11.6, 19.8, CEIL, 26, night_only=True)
 
 
 def passage(_):
@@ -551,13 +681,41 @@ def link_outside(_):
     T.COLL["Outside"] = c
 
 
+_plain_sky = T.sky
+
+
+def daylight(sc, _):
+    """Sky plus a separate warm sun that comes in through the hall window (values: realistic-scene-notes/light.md)."""
+    azimuth, height = -20 if T.FLAT == "101" else -160, 30
+    _plain_sky(sc, azimuth)
+    nt = sc.world.node_tree
+    n, ln = nt.nodes, nt.links.new
+    im = next(q for q in n if q.type == "TEX_ENVIRONMENT")
+    # the sun in the picture is taken out, the lamp below replaces it
+    low, path, seen, power = (n.new("ShaderNode" + k) for k in ("VectorMath", "LightPath", "Math", "MapRange"))
+    low.operation, low.inputs[1].default_value, seen.operation = "MINIMUM", (5, 5, 5), "MAXIMUM"
+    ln(im.outputs[0], low.inputs[0])
+    ln(low.outputs[0], n["Background"].inputs[0])
+    # the sky lights the room more strongly than it looks through the window
+    ln(path.outputs["Is Camera Ray"], seen.inputs[0])
+    ln(path.outputs["Is Glossy Ray"], seen.inputs[1])
+    ln(seen.outputs[0], power.inputs["Value"])
+    power.inputs["To Min"].default_value, power.inputs["To Max"].default_value = SKY_LIGHT, SKY_SEEN
+    ln(power.outputs[0], n["Background"].inputs[1])
+    li = bpy.data.lights.new("Sun", "SUN")
+    li.energy, li.color, li.angle = SUN, (1, .905, .78), math.radians(.6)
+    ob = link(bpy.data.objects.new("Sun", li), coll="Lights")
+    a, h = math.radians(azimuth), math.radians(height)
+    ob.rotation_euler = Vector((math.cos(h) * math.cos(a), math.cos(h) * math.sin(a), math.sin(h))).to_track_quat("Z", "Y").to_euler()
+
+
 T.ROOMS = [link_outside, outside, hall, kitchen, passage, bedroom_1, bedroom_2, common_toilet, attached_toilet]
 T.CAMS = {
-    "hall": ((18.1, 27.6, 4.9), (4.0, 29.4, 4.4), 18, .15),
-    "hall_door": ((1.1, 25.9, 5.0), (15.5, 30.6, 4.3), 18, .15),
-    "kitchen": ((13.8, 20.5, 5.2), (2.6, 19.5, 3.7), 19, .3),
-    "kitchen_2": ((.9, 21.5, 5.2), (9.6, 17.9, 3.5), 17, .4),
-    "passage": ((12.0, 20.6, 5.0), (12.6, 11.0, 3.9), 20, .2),
+    "hall": ((18.1, 27.6, 4.9), (4.0, 29.4, 4.4), 18, 1.3),
+    "hall_door": ((1.1, 25.9, 5.0), (15.5, 30.6, 4.3), 18, 1.3),
+    "kitchen": ((13.8, 20.5, 5.2), (2.6, 19.5, 3.7), 19, 1.5),
+    "kitchen_2": ((.9, 21.5, 5.2), (9.6, 17.9, 3.5), 17, 1.5),
+    "passage": ((12.0, 20.6, 5.0), (12.6, 11.0, 3.9), 20, .9),
     "bedroom_1": ((9.9, 12.6, 5.1), (2.6, 6.2, 3.5), 16, .35),
     "bedroom_2": ((12.9, 9.9, 5.1), (19.6, 3.2, 3.4), 17, .45),
     "common_toilet": ((16.0, 15.35, 5.4), (17.0, 21.7, 2.7), 17, -.1),
@@ -570,4 +728,5 @@ os.makedirs(_dir, exist_ok=True)
 T.OUT = {n: os.path.join(_dir, n.replace("flat_102_", "") + ".png") for n in T.CAMS}
 
 if __name__ == "__main__":
+    T.sky = daylight
     T.main()

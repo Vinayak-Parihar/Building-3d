@@ -81,7 +81,7 @@ else:
     for n in rooms if names == "all" else filter(None, names.split(",")):
         x, y, z = rooms[n]["eye"]
         ob.location = ((W - x if flat == "101" else x) * FT, y * FT, z * FT)
-        sc.view_settings.exposure = rooms[n]["exposure"]
+        sc.view_settings.exposure = rooms[n]["exposure"] if night else rooms[n].get("exposure_day", rooms[n]["exposure"])
         # finished under another name first, so the site never loads half a file
         tmp, out = (os.path.join(PANO, n + night + e) for e in (".part.jpg", ".jpg"))
         r.filepath, t = tmp, time.time()

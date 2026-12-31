@@ -82,7 +82,8 @@ p { margin: 0; }
 #dark { flex: none; width: 44px; padding: 0; border: 1px solid var(--line); }
 #dark[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
 #planbtn[aria-pressed=true] { background: var(--brown); color: #fff; }
-#spots button { position: fixed; left: 0; top: 0; background: #fffffff0; font-weight: 600; white-space: nowrap; box-shadow: 0 2px 10px #0006; will-change: transform; }
+#spots button { position: fixed; left: 0; top: 0; background: #ffffff59; border: 1px solid #ffffff8c; text-shadow: 0 0 6px #fffc;
+  -webkit-backdrop-filter: blur(10px) saturate(1.5); backdrop-filter: blur(10px) saturate(1.5); font-weight: 600; white-space: nowrap; box-shadow: 0 2px 10px #0004; will-change: transform; }
 #spots button::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 9px;
   border: solid var(--brown); border-width: 3px 3px 0 0; transform: rotate(-45deg) translate(-2px, 1px); }
 #fade { position: fixed; inset: 0; background: #1d0f0a; opacity: 0; pointer-events: none; transition: opacity .25s; }

@@ -42,7 +42,7 @@ p { margin: 0; }
   padding: 4px 12px; border-radius: 8px; background: var(--ink); color: #fff; text-align: center; }
 #note:empty { display: none; }
 
-#times svg, #dark svg { display: block; width: 24px; height: 24px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#times svg { display: block; width: 24px; height: 24px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #day { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
 #play { background: var(--brown); }
 #play::before { content: ""; display: block; width: 16px; height: 18px; margin: auto; background: #fff; clip-path: polygon(8% 0, 100% 50%, 8% 100%); }
@@ -57,36 +57,38 @@ p { margin: 0; }
 #bars { position: relative; z-index: 2; flex: none; width: 68px; padding: 8px 0; border-radius: 16px; font-weight: 600; box-shadow: 0 8px 30px #2a140c59; }
 #bars svg { display: block; width: 26px; height: 26px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .bare #bars .off { display: none; }         /* crossed eye = hide, open eye = show */
-.tour #bars { position: fixed; top: 16px; right: 16px; border-radius: 8px; }
-.bare #sunbar, .bare #panel, .bare #note, .bare #map, .bare #tourfoot { visibility: hidden; }   /* the Show button stays where Hide was */
+.tour #bars { position: fixed; top: 16px; right: 16px; }
+.bare #sunbar, .bare #panel, .bare #note, .bare #maps, .bare #tourfoot { visibility: hidden; }   /* the Show button stays where Hide was */
 .tour #note { display: none; }
 
 #tourbar { position: fixed; top: 16px; left: 16px; display: flex; align-items: center; gap: 14px; }
 #tourbar strong { color: #fff; font-size: 22px; text-shadow: 0 1px 6px #000a; }
-#map { position: fixed; top: 84px; right: 16px; width: 200px; border-radius: 16px; background: var(--cream); box-shadow: 0 8px 30px #2a140c59; }
-#map polygon { fill: #fff; stroke: var(--ink); stroke-width: .42; stroke-linejoin: round; }
+#maps { position: fixed; top: 62px; right: 16px; padding: 4px 8px 8px; border-radius: 16px; background: #f6ecd9a6; border: 1px solid #ffffff8c; -webkit-backdrop-filter: blur(10px) saturate(1.5); backdrop-filter: blur(10px) saturate(1.5); box-shadow: 0 8px 30px #2a140c59; }
+#maps header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-left: 6px; font-size: 14px; }
+#planbtn { min-height: 28px; width: 28px; padding: 0; background: none; }
+#planbtn svg { display: block; width: 20px; height: 20px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#maps.shut { padding-bottom: 4px; border-radius: 19px; }
+#maps.shut #map, #maps.shut .off { display: none; }       /* crossed eye = hide, open eye = show */
+#map { display: block; width: 200px; }
+#map.wide { width: 300px; }
+#map polygon { fill: #ffffff99; stroke: var(--ink); stroke-width: .42; stroke-linejoin: round; }
 #map [data-r] { cursor: pointer; }
 #map [data-r]:hover { fill: #ecd9b8; }
 #map polygon.here { fill: #e9b98c; }
 #map .door { stroke: #fff; stroke-width: .62; }
 #map text { font-size: 1.4px; font-weight: 600; text-anchor: middle; fill: var(--ink); pointer-events: none; }
-#map.wide { width: 300px; }
 #map.wide text, #map.lobby text { font-size: 1.8px; }
 #map #me { pointer-events: none; }
 #map #me path { fill: var(--brown); opacity: .45; }
 #map #me circle { fill: var(--brown); stroke: #fff; stroke-width: .25; }
 #tourfoot { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px);
-  padding: 10px; border-radius: 16px; background: var(--cream); box-shadow: 0 8px 30px #2a140c59; }
-#tourfoot p { padding: 6px 4px 0; text-align: center; }
+  padding: 6px; border-radius: 14px; background: #f6ecd9a6; border: 1px solid #ffffff8c; -webkit-backdrop-filter: blur(10px) saturate(1.5); backdrop-filter: blur(10px) saturate(1.5); box-shadow: 0 8px 30px #2a140c59; }
+#tourfoot p { padding: 3px 4px 0; font-size: 12px; text-align: center; }
 #roomrow { display: flex; align-items: center; gap: 10px; }
 #rooms { display: flex; gap: 6px; overflow-x: auto; flex: 1; min-width: 0; }
-#rooms button { flex: none; border: 1px solid var(--line); }
+#rooms button { flex: none; border: 1px solid #ffffff99; background: #ffffff8c; min-height: 36px; padding: 5px 11px; font-size: 14px; }
 #rooms :focus-visible { outline-offset: -3px; }
 #rooms [aria-current=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
-#planbtn { flex: none; border: 1px solid var(--brown); font-weight: 600; }
-#dark { flex: none; width: 44px; padding: 0; border: 1px solid var(--line); }
-#dark[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
-#planbtn[aria-pressed=true] { background: var(--brown); color: #fff; }
 #spots button { position: fixed; left: 0; top: 0; background: #ffffff59; border: 1px solid #ffffff8c; text-shadow: 0 0 6px #fffc;
   -webkit-backdrop-filter: blur(10px) saturate(1.5); backdrop-filter: blur(10px) saturate(1.5); font-weight: 600; white-space: nowrap; box-shadow: 0 2px 10px #0004; will-change: transform; }
 #spots button::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 9px;
@@ -95,12 +97,20 @@ p { margin: 0; }
 #fade.on { opacity: 1; }
 
 /* location button and the map that it opens */
-#locbtn, #dronebtn { position: fixed; top: 16px; right: 16px; width: 48px; height: 48px; padding: 0; border-radius: 50%; background: #f6ecd9a6; border: 1px solid #ffffff8c; color: var(--ink);
+#locbtn, #dronebtn, #dark, #lobbybtn { position: fixed; top: 16px; right: 16px; width: 48px; height: 48px; padding: 0; border-radius: 50%; background: #f6ecd9a6; border: 1px solid #ffffff8c; color: var(--ink);
   -webkit-backdrop-filter: blur(10px) saturate(1.5); backdrop-filter: blur(10px) saturate(1.5); box-shadow: 0 4px 16px #2a140c40; }
-#locbtn svg, #dronebtn svg { display: block; width: 26px; height: 26px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
-.tour #locbtn { right: 94px; top: 14px; }
-.bare #locbtn, .bare #dronebtn { opacity: 0; visibility: hidden; }
+#locbtn svg, #dronebtn svg, #dark svg { display: block; width: 26px; height: 26px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+/* inside a flat: one line of small buttons, 38px high and 8px apart */
+.tour :is(#bars, #locbtn, #dark, #lobbybtn) { width: 38px; height: 38px; min-height: 0; padding: 0; border-radius: 19px; box-shadow: 0 4px 16px #2a140c40; }
+.tour :is(#bars, #locbtn, #dark) svg { width: 20px; height: 20px; }
+.tour #locbtn { right: 62px; }
+#dark { right: 108px; }
+.tour #lobbybtn { right: 154px; width: auto; padding: 0 14px; font-size: 14px; font-weight: 600; }
+#back { min-height: 38px; padding: 0 14px; font-size: 14px; }
+body:not(.tour) :is(#dark, #lobbybtn) { display: none; }
+.bare #locbtn, .bare #dronebtn, .bare #dark, .bare #lobbybtn { opacity: 0; visibility: hidden; }
 #dronebtn { right: 74px; }
+#dark[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
 #dronebtn[aria-pressed=true] { background: var(--brown); color: #fff; }
 .tour #dronebtn { display: none; }
 #dock, #locbtn, #dronebtn { transition: opacity .3s, visibility .3s; }
@@ -152,7 +162,6 @@ p { margin: 0; }
 @media (max-width: 1320px) {               /* too narrow for one line: time and Hide above, flats below */
   #dock { display: grid; grid-template-columns: 1fr auto; gap: 8px; bottom: 12px; }
   #panel { grid-column: 1 / -1; grid-row: 2; }
-  .tour #bars { top: 12px; right: 12px; }
 }
 @media (max-width: 760px) {
   #dock { width: auto; left: 12px; right: 12px; max-width: none; }
@@ -171,14 +180,19 @@ p { margin: 0; }
 @media (max-width: 640px) {
   #tourbar { top: 12px; left: 12px; gap: 10px; }
   #tourbar strong { font-size: 16px; line-height: 1.2; max-width: calc(100vw - 260px); }
-  #map { top: 68px; right: 12px; width: 150px; }
+  #maps { top: 58px; right: 12px; }
+  .tour #bars { top: 12px; right: 12px; }
+  #map { width: 150px; }
   #map.wide { width: 230px; }
-  .tour #locbtn { left: 12px; right: auto; top: 66px; }          /* no room beside Hide */
+  .tour #locbtn { left: 12px; right: auto; top: 58px; }          /* no room beside Hide */
+  #dark { left: 12px; right: auto; top: 104px; }
+  .tour #lobbybtn { left: 12px; right: auto; top: 150px; }
 }
 @media (prefers-reduced-motion: reduce) { #fade, #dock, #locbtn, #dronebtn { transition: none; } }
 /* blur is slow on phones and tablets: clear glass there, a little denser */
 @media (pointer: coarse) {
-  #sunbar, #panel, #bars, #locbtn, #dronebtn, #loc { -webkit-backdrop-filter: none; backdrop-filter: none; }
-  #loc { background: #f6ecd9d9; }
-  #sunbar, #panel, #bars, #locbtn, #dronebtn:not([aria-pressed=true]) { background: #f6ecd9bf; }
+  #sunbar, #panel, #bars, #locbtn, #dronebtn, #dark, #lobbybtn, #loc, #maps, #tourfoot { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  #rooms button { min-height: 40px; }
+  #loc, #maps, #tourfoot { background: #f6ecd9d9; }
+  #sunbar, #panel, #bars, #locbtn, #lobbybtn, #dronebtn:not([aria-pressed=true]), #dark:not([aria-pressed=true]) { background: #f6ecd9bf; }
 }

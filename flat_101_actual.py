@@ -204,6 +204,7 @@ def make_materials():
         "carving": new_mat("Door_Carving", (.17, .07, .035), .5),
         "white_metal": new_mat("White_Metal", (.80, .80, .79), .35),
         "panel_light": T.emit_mat("Ceiling_Panel", COOL, 7),
+        "shade_off": new_mat("Lamp_Shade_Off", (.74, .66, .54), .9),
         "frost": T.sheer_mat("Frosted_Glass", (.86, .90, .90), .25),
         "plastic": new_mat("White_Plastic", (.85, .85, .84), .3),
         "greens": new_mat("Ground", (.13, .15, .07), 1),
@@ -239,6 +240,17 @@ def tube_light(w, u, z=7.8, power=30):
     p = w.at(u, .25, z)
     area_light(p, (.15, 3.8) if abs(w.u.y) > .5 else (3.8, .15), power, color=COOL,
                direction=(w.n.x, w.n.y, -.5), name="Tube_Light")
+
+
+def by_night(make, *args):
+    """Makes a lamp that rests by day; outside/outside.py switches it on for the night photos."""
+    before = set(bpy.data.objects)
+    make(*args)
+    for o in set(bpy.data.objects) - before:
+        if o.type == "LIGHT" or o.data.materials[0] in (P["panel_light"], P["shade"]):
+            o["night_only"] = o.hide_render = True
+    if make is table_lamp:                       # the plain cloth shade that is seen by day
+        T.lathe("shade_off", [(.295, .7), (.215, 1.3)], args)
 
 
 def window_frame(w, u0, u1, z0, z1, t=.22):
@@ -542,7 +554,7 @@ def bedroom_1(duvet):
     bed(x0 + .03, 9.6, -90, duvet, "teal")
     for y in (6.35, 12.85):
         asset("side_table_01", x0 + .8, y, .03, 90, .85)
-    table_lamp(x0 + .75, 6.35, 1.56)
+    by_night(table_lamp, x0 + .75, 6.35, 1.56)
     T.wardrobe(N, 3.6, 8.6, 1.8, 4)
     rbox("rug", 3.6, 5.9, .03, 9.0, 12.9, .07, .01)
     for a, b in ((7.5, 8.3), (12.5, 13.3)):
@@ -550,7 +562,7 @@ def bedroom_1(duvet):
     tube("black_metal", [(x0 + .24, 7.4, 7.55), (x0 + .24, 13.4, 7.55)], .03, smooth=False)
     asset("ceiling_fan", 5.6, 9.4, CEIL, coll="Ceiling")
     flush_door(E, 12.2, 15, "door_dark", "white_metal", True)
-    tube_light(E, 8.0, power=60)
+    by_night(tube_light, E, 8.0, 7.8, 60)
     a, b = B.BAL_DOOR[1:]
     for p, q in ((x0, a - .15), (b + .15, x1)):
         skirt(S, p, q)
@@ -584,7 +596,7 @@ def bedroom_2(duvet):
     bed(x1 - .03, 5.35, 90, duvet, "mustard")
     for y in (2.0, 8.7):
         asset("side_table_01", x1 - .8, y, .045, -90, .85)
-        table_lamp(x1 - .75, y, 1.58)
+        by_night(table_lamp, x1 - .75, y, 1.58)
     T.framed_art(E, 5.35, 5.5, 2.6, 1.9, "art2")
     T.wardrobe(W_, .7, 7.2, 1.75, 4)
     rbox("rug", 13.2, 1.9, .045, 18.6, 8.9, .08, .01)
@@ -592,7 +604,7 @@ def bedroom_2(duvet):
     curtain("drape", "x", y0 + .35, a - 1.1, a - .15, z1=7.9)
     curtain("drape", "x", y0 + .35, b + .15, b + 1.1, z1=7.9)
     asset("ceiling_fan", 16.0, 5.3, CEIL, coll="Ceiling")
-    tube_light(E, 5.3, 8.4, 60)
+    by_night(tube_light, E, 5.3, 8.4, 60)
     for w, p, q in ((S, x0, x1), (N, 17.0, x1), (N, 13.85, 14.1), (E, y0, y1)):
         skirt(w, p, q, "wood_tile")
     flush_door(N, 10.95, 13.65, "door_dark", "white_metal", True)

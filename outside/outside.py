@@ -213,6 +213,21 @@ if flat in LAMPS:
         ob.location = ((x + dx * .35) * FT, (y + dy * .35) * FT, (z - .3) * FT)
         ob.rotation_euler = Vector((dx * .5, dy * .5, -1)).to_track_quat("-Z", "Y").to_euler()
         ob.visible_camera = False
+# street lamps on the electricity poles, as in app.js: arm over the road, head, bulb (plan feet, up from the ground)
+for x in range(-170, 300, 92):
+    x += .35
+    box((.15, .14, .13), x - .11, -58.2, 22.89, x + .11, -49.6, 23.11)
+    box((.15, .14, .13), x - .475, -50.25, 23.45, x + .475, -47.75, 23.85)
+    box((1, 1, 1), x - .35, -50, 23.32, x + .35, -48, 23.44)
+    bulb = [o for o in coll.objects if o.name.startswith("Hood_Plot")][-1]
+    bulb.data.materials[0] = glowing("Street_Lamp", (1, .72, .38), 40 if NIGHT else 0)
+    if NIGHT:
+        li = bpy.data.lights.new("Street_Light", "SPOT")
+        li.energy, li.color, li.spot_size, li.spot_blend, li.shadow_soft_size = 5000, (1, .72, .42), math.radians(125), 1, .15
+        ob = bpy.data.objects.new("Street_Light", li)          # a spot shines straight down
+        coll.objects.link(ob)
+        ob.location = (x * FT, -49 * FT, 23.25 * FT - DOWN)
+        ob.visible_camera = False
 if NIGHT:
     # a dark blue sky with faint clouds, and light in the neighbours' windows
     wt = bpy.context.scene.world.node_tree

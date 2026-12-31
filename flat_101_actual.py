@@ -209,6 +209,9 @@ def make_materials():
         "plastic": new_mat("White_Plastic", (.85, .85, .84), .3),
         "greens": new_mat("Ground", (.13, .15, .07), 1),
     })
+    for m in ("white_tile", "grey_tile"):
+        lived_in(P[m], .04, (.07, .16), ((2.5, .0006),), tile=(1.2, .6))
+    lived_in(B.M["tile"], .06, (.32, .48), ((2.5, .0006),), tile=(.6, .6))
     lived_in(P["sage"], .05, (.30, .44), ((2, .0008),))
     lived_in(P["white_lam"], .04, (.30, .42), ())
     lived_in(P["oak"], .08, (.34, .52), ())

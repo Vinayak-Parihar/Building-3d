@@ -1313,7 +1313,7 @@ async function go(name, stay = false) {                   // stay: same room by 
     $("spots").append(b);
     return { b, dir: point(p).sub(o).normalize() };
   });
-  $("room").textContent = home === "lobby" ? r.name : `${home} ${r.name}`;
+  $("room").textContent = r.name;
   $("map").setAttribute("aria-label", `Floor plan. You are here: ${r.name}`);
   $("map").querySelectorAll("polygon").forEach(p => p.classList.toggle("here", p.dataset.r === name));
   $("rooms").querySelectorAll("button").forEach(b => {
@@ -1374,8 +1374,9 @@ function openFlat(n) {                                   // the room buttons and
   if (home === n) return;
   home = n;
   rooms = tours[n];
-  const others = n === "lobby" ? ["101/hall", "102/hall", "103/hall"] : ["lobby/floor"];
+  const others = n === "lobby" ? ["101/hall", "102/hall", "103/hall"] : [];
   $("rooms").innerHTML = [...Object.keys(rooms), ...others].map(k => `<button type="button" data-r="${k}">${label(k)}</button>`).join("");
+  $("lobbybtn").hidden = n === "lobby";
   const [plan, doors, view, [nx, ny], arrow] = MAPS[n];
   $("map").setAttribute("viewBox", view);
   $("map").classList.toggle("wide", n === "103");
@@ -1388,21 +1389,24 @@ function openFlat(n) {                                   // the room buttons and
     + `<g id="me"><path d="M0 0 L-3.2 -4.6 A5.6 5.6 0 0 1 3.2 -4.6 Z"/><circle r=".75"/></g>`;
 }
 $("rooms").onclick = e => { const b = e.target.closest("button"); if (b) visit(b.dataset.r); };
+$("lobbybtn").onclick = () => visit("lobby/floor");
 $("map").onclick = e => { const p = e.target.closest("[data-r]"); if (p) visit(p.dataset.r); };
 let mapOn = true;
 const setDark = on => { dark = on; $("dark").setAttribute("aria-pressed", on); };
 $("dark").onclick = () => { setDark(!dark); if (room) go(room, true); };
 $("planbtn").onclick = () => {
   mapOn = !mapOn;
-  $("map").toggleAttribute("hidden", !mapOn);
-  $("planbtn").setAttribute("aria-pressed", mapOn);
+  $("maps").classList.toggle("shut", !mapOn);
+  $("planbtn").setAttribute("aria-expanded", mapOn);
+  $("planbtn").title = mapOn ? "Hide the map" : "Show the map";
+  $("planbtn").setAttribute("aria-label", $("planbtn").title);
 };
 
 function show(tour) {
   document.body.classList.toggle("tour", tour);
   $("panel").hidden = $("sunbar").hidden = tour;
   $("tourbar").hidden = $("tourfoot").hidden = !tour;
-  $("map").toggleAttribute("hidden", !tour || !mapOn);
+  $("maps").hidden = !tour;
   orbit.enabled = !tour;
   if (tour) stopDrone();
   if (!tour) { room = null; land(); orbit.enabled = true; ticket++; spots = []; $("spots").replaceChildren(); $("fade").classList.remove("on"); if (building) $("status").textContent = ""; resize(); }
@@ -1585,7 +1589,7 @@ $("bars").onclick = () => {
   run($("note"), [{ opacity: 1, visibility: "visible" }, { opacity: 0, offset: .3 }, { opacity: 0 }]);
   const last = $("enter").hidden ? $("parking") : $("enter"), line = [];
   let edge = box.left - 4;                                 // where the next one waits in line
-  for (const [el, stays] of room ? [[$("tourfoot")], [$("map")]] : [[$("panel"), last], [$("sunbar"), $("compass")]]) {
+  for (const [el, stays] of room ? [[$("tourfoot")], [$("maps")]] : [[$("panel"), last], [$("sunbar"), $("compass")]]) {
     const r = el.getBoundingClientRect();
     if (!r.width) continue;
     let c = r;                                             // the part that is left at the end

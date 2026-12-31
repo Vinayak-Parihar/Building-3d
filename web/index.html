@@ -44,16 +44,19 @@
   <button id="back" type="button">Back to building</button>
   <strong id="room"></strong>
 </header>
-<svg id="map" role="img" viewBox="21.2 -35.4 23.4 37.9" hidden></svg>
+<section id="maps" aria-label="Floor plan" hidden>
+  <header><b>Map</b><button id="planbtn" type="button" aria-expanded="true" aria-label="Hide the map" title="Hide the map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="off" d="M4 20 20 4"/></svg></button></header>
+  <svg id="map" role="img"></svg>
+</section>
 <footer id="tourfoot" hidden>
   <div id="roomrow">
     <nav id="rooms" aria-label="Rooms"></nav>
-    <button id="dark" type="button" aria-pressed="false" aria-label="Night view" title="Night view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></button>
-    <button id="planbtn" type="button" aria-pressed="true" aria-controls="map">Map</button>
   </div>
   <p class="small">Drag to look around. Computer-generated view. Furniture is for representation only; sizes are approximate.</p>
 </footer>
 
+<button id="lobbybtn" type="button" hidden>Lobby</button>
+<button id="dark" type="button" aria-pressed="false" aria-label="Night view" title="Night view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></button>
 <button id="dronebtn" type="button" aria-pressed="false" aria-label="Drone view" title="Drone view"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="6.5" r="3.5"/><circle cx="14.5" cy="7" r="3"/><rect x="3" y="11" width="13" height="9" rx="1.5"/><path d="M16 14.2l5-2.7v8l-5-2.7"/></svg></button>
 <button id="locbtn" type="button" aria-haspopup="dialog" aria-label="Location on the map" title="Location"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7.5-7 7.5-12.5a7.5 7.5 0 0 0-15 0C4.5 15 12 22 12 22z"/><circle cx="12" cy="9.5" r="2.7"/></svg></button>
 <dialog id="loc" aria-labelledby="loctitle">

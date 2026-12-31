@@ -17,6 +17,11 @@ p { margin: 0; }
   display: flex; gap: 10px; pointer-events: none; z-index: 1; }
 #dock > * { pointer-events: auto; }
 #sunbar, #panel { padding: 8px; border-radius: 16px; background: var(--cream); box-shadow: 0 8px 30px #2a140c59; display: flex; align-items: center; gap: 12px; }
+/* glass, like the room buttons in the tour */
+#sunbar, #panel, #bars { background: #f6ecd98c; border: 1px solid #ffffff8c; -webkit-backdrop-filter: blur(10px) saturate(1.5); backdrop-filter: blur(10px) saturate(1.5); }
+#dock button:not(#play, #enter, [aria-pressed=true], #bars), #compass { background: #ffffff8c; border-color: #ffffff99; }
+#bars { background: #f6ecd9a6; }
+#time { text-shadow: 0 0 6px #fffc; }
 #sunbar { flex: 1 1 auto; min-width: 0; }
 #panel { flex: none; }
 #floors, #flats, #times { display: flex; gap: 5px; }
@@ -44,12 +49,12 @@ p { margin: 0; }
 #play.on::before { height: 16px; clip-path: none; border-radius: 2px; }
 #clock { flex: 1 1 150px; width: 150px; min-width: 60px; height: 44px; margin: 0; accent-color: var(--brown); cursor: pointer; }
 #time { flex: none; width: 70px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-#compass { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: #fff; }
+#compass { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 1px solid #ffffff99; }
 #needle { position: relative; display: block; width: 100%; height: 100%; }
 #needle b { position: absolute; left: 0; right: 0; top: 1px; text-align: center; font-size: 13px; line-height: 16px; }
 #needle i { position: absolute; left: 50%; top: 17px; margin-left: -5px; border: solid transparent; border-width: 0 5px 18px; border-bottom-color: var(--brown); }
 
-#bars { position: relative; z-index: 2; flex: none; width: 68px; padding: 8px 0; border-radius: 16px; background: var(--cream); font-weight: 600; box-shadow: 0 8px 30px #2a140c59; }
+#bars { position: relative; z-index: 2; flex: none; width: 68px; padding: 8px 0; border-radius: 16px; font-weight: 600; box-shadow: 0 8px 30px #2a140c59; }
 #bars svg { display: block; width: 26px; height: 26px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .bare #bars .off { display: none; }         /* crossed eye = hide, open eye = show */
 .tour #bars { position: fixed; top: 16px; right: 16px; border-radius: 8px; }
@@ -90,23 +95,25 @@ p { margin: 0; }
 #fade.on { opacity: 1; }
 
 /* location button and the map that it opens */
-#locbtn, #dronebtn { position: fixed; top: 16px; right: 16px; width: 48px; height: 48px; padding: 0; border-radius: 50%; background: var(--brown); color: #fff; box-shadow: 0 4px 16px #2a140c59; }
+#locbtn, #dronebtn { position: fixed; top: 16px; right: 16px; width: 48px; height: 48px; padding: 0; border-radius: 50%; background: #f6ecd9a6; border: 1px solid #ffffff8c; color: var(--ink);
+  -webkit-backdrop-filter: blur(10px) saturate(1.5); backdrop-filter: blur(10px) saturate(1.5); box-shadow: 0 4px 16px #2a140c40; }
 #locbtn svg, #dronebtn svg { display: block; width: 26px; height: 26px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 .tour #locbtn { right: 94px; top: 14px; }
 .bare #locbtn, .bare #dronebtn { opacity: 0; visibility: hidden; }
 #dronebtn { right: 74px; }
-#dronebtn[aria-pressed=true] { background: #fff; color: var(--brown); }
+#dronebtn[aria-pressed=true] { background: var(--brown); color: #fff; }
 .tour #dronebtn { display: none; }
 #dock, #locbtn, #dronebtn { transition: opacity .3s, visibility .3s; }
 .flying #dock, .flying #locbtn, .flying #dronebtn { opacity: 0; }
 .flying #dock > *, .flying #locbtn, .flying #dronebtn { pointer-events: none; }
-#loc { width: min(920px, calc(100vw - 24px)); height: min(720px, calc(100dvh - 24px)); max-width: none; max-height: none; padding: 14px; border: 0; border-radius: 16px;
-  background: var(--cream); color: inherit; box-shadow: 0 12px 50px #2a140c80; }
+#loc { width: min(920px, calc(100vw - 24px)); height: min(720px, calc(100dvh - 24px)); max-width: none; max-height: none; padding: 14px; border: 1px solid #ffffff8c; border-radius: 16px;
+  background: #f6ecd999; -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5); color: inherit; box-shadow: 0 12px 50px #2a140c80; }
 #loc[open] { display: flex; flex-direction: column; gap: 10px; }
-#loc::backdrop { background: #1d0f0a99; }
+#loc::backdrop { background: #1d0f0a4d; }
+#locclose, #places button:not([aria-pressed=true]) { background: #ffffff8c; }
 #loc header, #loc footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 #loc h2 { margin: 0; font-size: 22px; line-height: 1.2; }
-#locclose { border: 1px solid var(--line); font-weight: 600; }
+#locclose { border: 1px solid #ffffff99; font-weight: 600; }
 #locmap { position: relative; flex: 1; min-height: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: #f3f0e8; }
 #area { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 #area:active { cursor: grabbing; }
@@ -131,7 +138,7 @@ p { margin: 0; }
 #loczoom button { width: 44px; padding: 0; font-size: 22px; line-height: 1; box-shadow: 0 2px 8px #0004; }
 #osm { position: absolute; right: 0; bottom: 0; padding: 2px 6px; background: #ffffffd9; color: var(--ink); font-size: 12px; }
 #places { flex: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 3px; }
-#places button { flex: none; border: 1px solid var(--line); }
+#places button { flex: none; border: 1px solid #ffffff99; }
 #places [aria-pressed=true] { background: #1665b8; border-color: #1665b8; color: #fff; }
 #gmaps { flex: none; display: flex; align-items: center; min-height: 44px; padding: 8px 16px; border-radius: 8px; background: var(--brown); color: #fff; font-weight: 600; text-decoration: none; }
 #status { position: fixed; top: 74px; right: 16px; max-width: 320px; padding: 8px 14px; border-radius: 8px; background: var(--ink); color: #fff; }
@@ -169,3 +176,9 @@ p { margin: 0; }
   .tour #locbtn { left: 12px; right: auto; top: 66px; }          /* no room beside Hide */
 }
 @media (prefers-reduced-motion: reduce) { #fade, #dock, #locbtn, #dronebtn { transition: none; } }
+/* blur is slow on phones and tablets: clear glass there, a little denser */
+@media (pointer: coarse) {
+  #sunbar, #panel, #bars, #locbtn, #dronebtn, #loc { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  #loc { background: #f6ecd9d9; }
+  #sunbar, #panel, #bars, #locbtn, #dronebtn:not([aria-pressed=true]) { background: #f6ecd9bf; }
+}

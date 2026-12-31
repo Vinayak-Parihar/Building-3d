@@ -587,19 +587,102 @@ for (const x of [5, 16, 28, 38]) {
 tubes.visible = false;
 outside.add(tubes);
 const grown = { value: 0 };                               // height of the building so far, while it goes up
+// The building's surfaces: uneven paint, rain marks and dust, worked out from the place on the wall, so no pictures are needed.
+const SKIN = { Wall_Cream: 1, Elevation_Brown: 2, Concrete: 3, Paver: 4, White: 5, Balcony_Cladding: 6 };
+// Red: one random value per dot. Green: three sizes of soft clouds, 32 to the tile. Drawn once, as working it out for every pixel is slow.
+const skinTile = { value: (() => {
+  const N = 256, dots = Array.from({ length: N * N }, Math.random), px = new Uint8Array(N * N * 4);
+  const soft = (x, y, n) => {                              // smooth noise that repeats after n cells
+    const u = x / N * n, v = y / N * n, i = Math.floor(u), j = Math.floor(v), f = (u - i) ** 2 * (3 - 2 * (u - i)), g = (v - j) ** 2 * (3 - 2 * (v - j));
+    const d = (a, b) => dots[(b % n) * N + a % n + n];
+    return (d(i, j) * (1 - f) + d(i + 1, j) * f) * (1 - g) + (d(i, j + 1) * (1 - f) + d(i + 1, j + 1) * f) * g;
+  };
+  for (let y = 0, k = 0; y < N; y++) for (let x = 0; x < N; x++, k += 4)
+    px.set([255 * dots[y * N + x], 255 * (.55 * soft(x, y, 32) + .28 * soft(x, y, 64) + .17 * soft(x, y, 128)), 0, 255], k);
+  const t = new THREE.DataTexture(px, N, N);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = t.needsUpdate = true;
+  return t;
+})() };
+const skinNoise = `uniform sampler2D skinTile;
+  float speck(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+  float cloud(vec2 p) { return texture2D(skinTile, p / 256.).r; }
+  float clouds(vec2 p) { return texture2D(skinTile, p / 32.).g; }
+`;
+const skinColour = `
+      #ifdef SKIN
+        vec3 facing = inverseTransformDirection(normalize(vNormal), viewMatrix);
+        bool flat_ = abs(facing.y) > .6;
+        vec2 on = flat_ ? spot.xz : vec2((abs(facing.x) > .5 ? spot.z + 31. : spot.x) + 60., spot.y);     // metres along the wall and up
+        float dot_ = max(fwidth(on.x), fwidth(on.y)), broad = clouds(on * .45) - .5, middle = clouds(on * 2.3) - .5;
+        float fine_ = (cloud(on * 26.) - .5) * (1. - smoothstep(.012, .05, dot_));
+        vec3 feet = vec3(spot.x, -spot.z, spot.y) / ${FT};
+        #if SKIN == 4                                      // paver blocks, 8 x 16 inches, each its own shade
+          vec2 row = on / ${FT} / vec2(1.3, .65);
+          row.x += .5 * mod(floor(row.y), 2.);
+          vec2 edge = min(fract(row), 1. - fract(row)) * vec2(1.3, .65), wide = fwidth(on / ${FT});
+          float seam = (1. - smoothstep(.03, .03 + max(wide.x, wide.y), min(edge.x, edge.y))) * (1. - smoothstep(.12, .5, max(wide.x, wide.y)));
+          diffuseColor.rgb *= (.93 + .16 * speck(floor(row))) * (1. - .38 * seam) * (1. + .30 * broad + .2 * middle);
+        #elif SKIN == 3
+          diffuseColor.rgb *= 1. + .32 * broad + .26 * middle + .2 * fine_;
+        #elif SKIN == 2
+          diffuseColor.rgb *= 1. + .26 * broad + .13 * middle + .16 * fine_;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.5))), .10 + .16 * broad);      // paler where the sun and rain reach
+        #else
+          diffuseColor.rgb *= 1. + .15 * broad + .08 * middle + .10 * fine_;
+          diffuseColor.rgb *= 1. + vec3(.035, 0., -.05) * middle;
+        #endif
+        #if SKIN != 4
+          if (flat_) { if (facing.y > 0.) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.40, .36, .30), .30 + .3 * broad); }       // dust settles on ledges
+          else {
+            // rain runs down from the parapet, and a little from every slab, but not on the tall front panel that has no slabs
+            float below = 83.5 - feet.z, slab = 10. - mod(feet.z + .5, 10.);
+            float run = smoothstep(.52, .86, .75 * cloud(vec2(on.x * 5., on.y * .22)) + .25 * cloud(vec2(on.x * 17., on.y * .6)));
+            bool panel = feet.y < 1.2 && feet.x > 9. && feet.x < 35.;
+            float wet = feet.z > 9. ? .75 * exp(-max(0., below) * .16) + (panel ? 0. : .42 * exp(-slab * .42)) : 0.;
+            #if SKIN == 6
+              wet = 0.;                                    // the balcony wall stays dry
+            #endif
+            diffuseColor.rgb *= mix(vec3(1.), vec3(.60, .56, .50), run * wet);
+            #if SKIN != 2 && SKIN != 6
+              diffuseColor.rgb *= 1. - .13 * exp(-slab * 2.2) * (panel ? 0. : 1.);       // grime right under the slab
+            #endif
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .29, .21), .55 * exp(-max(0., feet.z) * 1.5) * (.55 + middle) * step(feet.z, 9.));   // mud splashed up from the ground
+          }
+        #endif
+      #endif`;
+const skinShine = `
+      #ifdef SKIN
+        roughnessFactor = clamp(roughnessFactor + .28 * middle + .12 * broad, .3, 1.);
+      #endif`;
+const skinBump = `
+      #if defined(SKIN) && defined(ROUGH_PAINT)
+      {                                                    // roller and sand texture of outdoor paint, only near enough to be seen
+        float seen_ = 1. - smoothstep(.01, .035, dot_), high = (.0022 * cloud(on * 26.) + .003 * clouds(on * 2.3)) * seen_;
+        vec3 ax = dFdx(-vViewPosition), ay = dFdy(-vViewPosition), rx = cross(ay, normal), ry = cross(normal, ax);
+        float det = dot(ax, rx) * faceDirection;
+        normal = normalize(abs(det) * normal - sign(det) * (dFdx(high) * rx + dFdy(high) * ry));
+      }
+      #endif`;
 function balconyLit(mat) {
+  if (SKIN[mat.name]) mat.defines.SKIN = SKIN[mat.name];
+  if (!LITE) mat.defines.ROUGH_PAINT = "";
   if (mat.name === "Balcony_Tile") mat.defines.ZIGZAG = "";      // black and cream tiles, sizes and colours as in the room photos
   mat.onBeforeCompile = sh => {
     sh.uniforms.balcony = balcony;
     sh.uniforms.lampOn = lampOn;
     sh.uniforms.grown = grown;
+    sh.uniforms.skinTile = skinTile;
     sh.vertexShader = "varying vec3 spot; uniform float grown;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.y = min(transformed.y, grown);").replace("#include <project_vertex>", "#include <project_vertex>\nspot = (modelMatrix * vec4(transformed, 1.)).xyz;");
-    sh.fragmentShader = `varying vec3 spot; uniform float balcony, lampOn[${FLOORS * 3}];\n` + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+    sh.fragmentShader = `varying vec3 spot; uniform float balcony, lampOn[${FLOORS * 3}];\n${skinNoise}` + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
       #ifdef ZIGZAG
         float turn = (abs(mod(spot.x, .15) - .075) - spot.z) / .085, soft = fwidth(turn);
         float black = mix(clamp((.25 - abs(fract(turn) - .75)) / max(soft, .001) + .5, 0., 1.), .5, smoothstep(.35, .9, soft));      // plain grey from far away
         diffuseColor.rgb = mix(vec3(.66, .63, .56), vec3(.035, .04, .045), black);
-      #endif`).replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+      #endif
+      ${skinColour}`).replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>\n${skinShine}`).replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${skinBump}`).replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
       if (balcony > 0.) {
         vec3 b = vec3(spot.x, -spot.z, spot.y) / ${FT};                      // plan feet
         float side = b.x > ${W / 2} ? -1. : 1.;

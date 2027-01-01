@@ -1842,7 +1842,7 @@ $("locbtn").onclick = async () => {
   $("loc").showModal();
   if (!area) {
     $("way").textContent = "Loading the map…";
-    try { area = await fetch(file("map.json")).then(r => { if (!r.ok) throw r.status; return r.json(); }); }
+    try { area = await fetch(file("map.json"), { cache: "no-cache" }).then(r => { if (!r.ok) throw r.status; return r.json(); }); }
     catch { $("way").textContent = "The map could not be loaded. Google Maps still works."; return; }
     $("area").innerHTML = "<g>" + Object.entries(area.layers).map(([k, d]) => `<path class="${k}" d="${d}"/>`).join("")
       + area.places.map((p, i) => `<path class="way" data-i="${i}" d="${p.path}"/>`).join("")
@@ -2039,7 +2039,7 @@ setTime((Date.now() / 36e5 + 5.5) % 24);                  // open at the time it
 select(1, 1);
 resize();
 frame(undefined, true);
-fetch(file("rooms.json")).then(r => { if (!r.ok) throw r.status; return r.json(); }).then(j => {
+fetch(file("rooms.json"), { cache: "no-cache" }).then(r => { if (!r.ok) throw r.status; return r.json(); }).then(j => {
   tours = j;
   route();
 }).catch(() => { $("enter").disabled = true; $("status").textContent = "The room list could not be loaded. Reload the page to try again."; });

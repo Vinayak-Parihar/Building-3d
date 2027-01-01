@@ -421,18 +421,23 @@ function setHidden(g, hide) {
     mesh.instanceMatrix.needsUpdate = true;
   }
 }
+const seen = new THREE.Vector3(NaN);                     // where the camera was, and what it looked at, the last time
+let seenTo;
 function clearView() {
   const e = cam.position, to = floor ? aims : lowAims;
-  for (const g of groups) {
+  if (to !== seenTo || !seen.equals(e)) for (const g of groups) {
     const hide = g.solid.some(b => b.distanceToPoint(e) < 2 || to.some(p => blocks(b, e, p)));
     if (hide !== g.hidden) { setHidden(g, hide); shadowDue = true; }      // its shadow goes with it
   }
+  seen.copy(e);
+  seenTo = to;
   for (const l of street) { l.body.visible = !l.pole.hidden; l.halo.visible = l.body.visible && l.power.value > 0; }
 }
 
 // ------------------------------------------------ focus on our building
 // The view is drawn to a picture with its depth, and everything outside our plot is softened. The blur only gathers
 // colours from outside the plot, so the building leaves no halo, and the building itself is never touched.
+let warming = 0;                                          // models getting ready; drawing meanwhile would wait for them
 const focus = (() => {
   const depth = new THREE.DepthTexture(1, 1);
   const full = new THREE.WebGLRenderTarget(1, 1, { samples: 4, depthTexture: depth, type: THREE.UnsignedByteType });
@@ -463,6 +468,15 @@ const focus = (() => {
   const run = (mat, to) => { quad.material = mat; renderer.setRenderTarget(to); renderer.render(quad, lens); };
   return {
     sky(top, low) { u.top.value.setFromColor(top.clone().convertLinearToSRGB()); u.low.value.setFromColor(low.clone().convertLinearToSRGB()); },
+    // gets the shaders of a model ready in the background; without this the page freezes for seconds at its first picture
+    async warm(model) {
+      warming++;
+      renderer.setRenderTarget(full);                     // the shaders differ for the screen and for this picture
+      const ready = renderer.compileAsync(model, cam, outside);
+      renderer.setRenderTarget(null);
+      await ready;
+      warming--;
+    },
     render() {
       renderer.getDrawingBufferSize(size);
       if (full.width !== size.x || full.height !== size.y) {
@@ -1150,17 +1164,19 @@ function grow(seconds) {
   rise.t = 1e-6;
   if (++rise.i === rise.parts.length) endRise();
 }
-new GLTFLoader().setRequestHeader({ "Cache-Control": "no-cache" }).load(file("vehicles.glb"), g => {
+new GLTFLoader().setRequestHeader({ "Cache-Control": "no-cache" }).load(file("vehicles.glb"), async g => {
+  while (warming) await wait(20);                         // its own shaders would queue behind the others
   // a plain sky, bright horizon and dark ground for paint, glass and chrome to reflect
   const room = new THREE.Scene(), pmrem = new THREE.PMREMGenerator(renderer);
   room.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide,
     vertexShader: "varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
     fragmentShader: "varying vec3 p; void main(){ float h = normalize(p).y; vec3 up = mix(vec3(1.15, 1.12, 1.05), vec3(.32, .52, .85), smoothstep(0., .55, h)); gl_FragColor = vec4(mix(vec3(.17, .15, .13), up, smoothstep(-.03, .03, h)), 1.); }" })));
+  const all = new THREE.Group(), places = [];
   const env = pmrem.fromScene(room, .02).texture, up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), done = {};
   for (const kind of new Set(VEHICLES.map(v => v[0]))) {
     const list = VEHICLES.filter(v => v[0] === kind);
     const spot = list.map(([, x, y, a, z]) => ({ place: new THREE.Matrix4().compose(at(x, y, z), new THREE.Quaternion().setFromAxisAngle(up, a), one), meshes: [] }));
-    parked.push(...spot);
+    places.push(...spot);
     g.scene.getObjectByName(kind).traverse(o => {
       if (!o.isMesh) return;
       const paint = o.material.name === "Paint";
@@ -1177,15 +1193,17 @@ new GLTFLoader().setRequestHeader({ "Cache-Control": "no-cache" }).load(file("ve
       });
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.computeBoundingSphere();
-      outside.add(mesh);
+      all.add(mesh);
     });
   }
+  await focus.warm(all);
+  parked.push(...places);
+  outside.add(all);
   showParked();
   setTime(+$("clock").value);
 }, undefined, () => console.warn("vehicles.glb could not be loaded"));
-new GLTFLoader().setRequestHeader({ "Cache-Control": "no-cache" }).load(file("building.glb"), g => {
-  building = g.scene;
-  building.traverse(o => {
+new GLTFLoader().setRequestHeader({ "Cache-Control": "no-cache" }).load(file("building.glb"), async g => {
+  g.scene.traverse(o => {
     if (o.isMesh && o.material.name === "Glass") {
       let up = o;
       while (up && !/^Floor_\d$/.test(up.name)) up = up.parent;
@@ -1200,6 +1218,8 @@ new GLTFLoader().setRequestHeader({ "Cache-Control": "no-cache" }).load(file("bu
     o.castShadow = !o.material.transparent;
     o.receiveShadow = true;
   });
+  await focus.warm(g.scene);
+  building = g.scene;
   outside.add(building);
   startRise();
   setTime(+$("clock").value);
@@ -1633,6 +1653,7 @@ addEventListener("resize", resize);
 
 const v = new THREE.Vector3();
 let last = 0, drawn = 0, slow = 0, count = 0;
+focus.warm(outside);
 const sharp = r => { if (renderer.getPixelRatio() !== r) renderer.setPixelRatio(r); };
 renderer.setAnimationLoop(now => {
   if (playing && !room) {                      // the whole day in about 25 seconds, slower while the lights come on
@@ -1653,7 +1674,7 @@ renderer.setAnimationLoop(now => {
   else if (!room) closeUp((now - last) / 1000);
   last = now;
   if (!room && !flight) orbit.update();
-  if (!dirty) return;                       // draw only when something changed: saves phone battery
+  if (!dirty || !room && warming) return;                       // draw only when something changed: saves phone battery
   if (LITE && !room && building && !rise && coming >= parked.length) {          // average time per picture over a steady movement
     if (now - drawn > 400) slow = count = 0;
     else { slow += now - drawn; count++; }

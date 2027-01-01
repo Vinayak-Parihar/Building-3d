@@ -1513,9 +1513,22 @@ function choose(i) {                                     // the way from one pla
   $("area").querySelectorAll("[data-i]").forEach(e => e.classList.toggle("on", +e.dataset.i === i));
   $("places").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.i === i));
   const p = area.places[i];
-  $("way").textContent = p ? `${p.name} to the building: about ${p.km} km by road.` : "Choose a place to see the way from there.";
+  $("way").textContent = !$("sat").hidden ? SAT_NOTE : p ? `${p.name} to the building: about ${p.km} km by road.` : "Choose a place to see the way from there.";
   fit($("area").querySelectorAll(p ? ".way.on" : ".way"));
 }
+// Google's own free embed (Share > Embed a map): no key, no account. It is asked for only when someone presses Satellite.
+const SAT = "https://www.google.com/maps/embed?pb=!1m17!1m12!1m3!1d1391.651614482952!2d73.82575!3d20.022583!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m2!1m1!2zMjDCsDAxJzIxLjMiTiA3M8KwNDknMzIuNyJF!5e1!3m2!1sen!2sin!4v1798786757340!5m2!1sen!2sin";
+const SAT_NOTE = "Google satellite view. The pin shows our building.";
+function satellite(on) {
+  if (on && !navigator.onLine) { $("way").textContent = "The satellite view needs the internet."; return; }
+  if (on && !$("sat").src) $("sat").src = SAT;
+  $("sat").hidden = !on;
+  $("places").style.visibility = on ? "hidden" : "";       // the ways are drawn on the road map only
+  $("satbtn").setAttribute("aria-pressed", on);
+  if (area) choose(chosen); else if (on) $("way").textContent = SAT_NOTE;
+}
+$("satbtn").onclick = () => satellite($("sat").hidden);
+$("loc").addEventListener("close", () => satellite(false));
 $("locbtn").onclick = async () => {
   $("loc").showModal();
   if (!area) {

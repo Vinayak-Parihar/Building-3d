@@ -120,10 +120,13 @@ body:not(.tour) :is(#dark, #lobbybtn) { display: none; }
   background: #f6ecd999; -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5); color: inherit; box-shadow: 0 12px 50px #2a140c80; }
 #loc[open] { display: flex; flex-direction: column; gap: 10px; }
 #loc::backdrop { background: #1d0f0a4d; }
-#locclose, #places button:not([aria-pressed=true]) { background: #ffffff8c; }
+#locclose, #satbtn:not([aria-pressed=true]), #places button:not([aria-pressed=true]) { background: #ffffff8c; }
 #loc header, #loc footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 #loc h2 { margin: 0; font-size: 22px; line-height: 1.2; }
-#locclose { border: 1px solid #ffffff99; font-weight: 600; }
+#locclose, #satbtn { border: 1px solid #ffffff99; font-weight: 600; }
+#satbtn { margin-left: auto; }
+#satbtn[aria-pressed=true] { background: var(--ink); color: #fff; }
+#sat { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #f3f0e8; }
 #locmap { position: relative; flex: 1; min-height: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: #f3f0e8; }
 #area { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 #area:active { cursor: grabbing; }

@@ -97,7 +97,7 @@ def stairs(_):
         tube("steel", [(LAND - .1, ys - .12, dz + half + 3), (LAND + .25, ys - .12, dz + half + 3), (LAND + .25, yn + .12, dz + half + 3.15),
                        (LAND - .1, yn + .12, dz + half + 3.3)], .075, smooth=False)
         E = Wall(X1, 0, (0, 1), (-1, 0))
-        tube_light(E, 38.5, dz + 8.9, 45)
+        A.by_night(tube_light, E, 38.5, dz + 8.9, 45)
         A.window_frame(E, 36.5, 40.5, dz + B.SILL, dz + B.HEAD)
 
 
@@ -112,6 +112,22 @@ def text(w, s, u, d, z, size, mat):
     m = Matrix((r, Vector((0, 0, 1)), n)).transposed().to_4x4()
     m.translation = Vector(w.at(u, d, z)) * FT
     ob.matrix_world = m
+
+
+def decor(w):
+    """SAMPLE ONLY, not in the building: a painting and a notice board on the blank wall, two plants."""
+    T.framed_art(w, 20.7, 5.3, 2.1, 2.7, "art2")
+    P["cork"] = T.new_mat("Cork", (.36, .22, .11), .9)
+    u0, u1, z0, z1 = 22.5, 25.3, 4.3, 6.2
+    w.box("cork", u0, u1, .01, .06, z0, z1, bevel=0)
+    for a, b, c, d in ((u0, u1, z0, z0 + .09), (u0, u1, z1 - .09, z1), (u0, u0 + .09, z0, z1), (u1 - .09, u1, z0, z1)):
+        w.box("walnut", a, b, .01, .11, c, d, bevel=.01)
+    for i, (u, z, a, b, c) in enumerate(((22.8, 4.6, .6, .85, (.85, .84, .8)), (23.6, 4.85, .6, .85, (.86, .78, .5)), (24.4, 4.55, .6, .85, (.85, .84, .8)))):
+        P[f"paper{i}"] = T.new_mat(f"Paper_{i}", c, .8)
+        w.box(f"paper{i}", u, u + a, .062, .068, z, z + b, bevel=0)
+    text(w, "NOTICE BOARD", (u0 + u1) / 2, .065, 5.93, .2, "white_metal")
+    T.asset("potted_plant_01", 19.6, 29.15, .03, 0, .75)
+    T.asset("potted_plant_02", 19.5, 41.95, .03, 90, .85)
 
 
 def lobby(_):
@@ -145,9 +161,10 @@ def lobby(_):
                     (S, XL, a - .45), (S, b + .45, XR)):
         skirt(w, p, q)
     panel_light((XL + XR) / 2, 31.4, CEIL - .02, 46)
-    panel_light(22.4, 38.6, CEIL - .02, 46)
+    panel_light(22.4, 38.6, CEIL - .02, 46, night_only=True)        # by day the stair window lights this end
     for dz in (-FH, FH):
-        panel_light(22.4, 38.6, CEIL + dz, 24)
+        panel_light(22.4, 38.6, CEIL + dz, 24, night_only=True)
+    decor(N_)
     rbox("ceiling", B.XL, B.YLIFT, CEIL - .02, X0, B.YS, CEIL + .1, 0, coll="Ceiling")
 
 
@@ -168,4 +185,5 @@ os.makedirs(_dir, exist_ok=True)
 T.OUT = {n: os.path.join(_dir, n + ".png") for n in T.CAMS}
 
 if __name__ == "__main__":
+    T.sky = lambda sc, _: A.daylight(sc, _, -8)      # morning: the sun comes in through the stair window in the east
     T.main()

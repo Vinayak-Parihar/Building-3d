@@ -31,6 +31,6 @@
   "common_toilet": {"name": "Common toilet", "eye": [29.4, 48.9, 5.2], "look": [29.4, 53, 3.0], "exposure": -0.1, "links": {"passage": [29.2, 46.8, 4.2]}}
  },
  "lobby": {
-  "floor": {"name": "Lobby", "eye": [22.3, 40.9, 5.4], "look": [22.5, 30, 4.3], "exposure": 0.3, "fov": 90, "links": {"101/hall": [25.0, 31.7, 4.3], "102/hall": [18.9, 31.7, 4.3], "103/hall": [18.9, 39.7, 4.3]}}
+  "floor": {"name": "Lobby", "eye": [22.3, 38.6, 5.2], "look": [22.5, 30, 4.3], "exposure": 0.3, "exposure_day": 1.4, "fov": 90, "links": {"101/hall": [25.0, 31.7, 4.3], "102/hall": [18.9, 31.7, 4.3], "103/hall": [18.9, 39.7, 4.3]}}
  }
 }

@@ -699,9 +699,9 @@ def link_outside(_):
 _plain_sky = T.sky
 
 
-def daylight(sc, _):
+def daylight(sc, _, azimuth=None):
     """Sky plus a separate warm sun that comes in through the hall window (values: realistic-scene-notes/light.md)."""
-    azimuth, height = -20 if T.FLAT == "101" else -160, 30
+    azimuth, height = azimuth or (-20 if T.FLAT == "101" else -160), 30
     _plain_sky(sc, azimuth)
     nt = sc.world.node_tree
     n, ln = nt.nodes, nt.links.new

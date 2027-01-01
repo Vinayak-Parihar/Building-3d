@@ -11,7 +11,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LAT, LON = 20.022583, 73.82575                       # the building: 20°01'21.3"N 73°49'32.7"E
 BOX = (19.993, 73.802, 20.046, 73.860)               # south, west, north, east
 PLACES = [("Hotel Jatra", 20.024596, 73.842797, "up"), ("Bali Mandir", 20.019373, 73.830832, "right"),
-          ("Amrutdham", 20.016560, 73.825310, "left"), ("K.K. Wagh College", 20.013266, 73.821544, "down")]      # last: where the name stands beside the pin
+          ("Amrutdham", 20.016560, 73.825310, "left")]      # last: where the name stands beside the pin
 MY = 110700
 MX = 111320 * math.cos(math.radians(LAT))
 

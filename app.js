@@ -1328,6 +1328,8 @@ async function go(name, stay = false) {                   // stay: same room by 
     return { b, dir: point(p).sub(o).normalize() };
   });
   $("room").textContent = r.name;
+  $("walk").hidden = home !== "101" || !!window.FILES;    // the 3D flat is a page of its own, not in the one-file version
+  $("walk").href = `walk.html${dark ? "?night" : ""}#${name}`;
   $("map").setAttribute("aria-label", `Floor plan. You are here: ${r.name}`);
   $("map").querySelectorAll("polygon").forEach(p => p.classList.toggle("here", p.dataset.r === name));
   $("rooms").querySelectorAll("button").forEach(b => {

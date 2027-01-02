@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Flat 101: walk in 3D and choose wall colours</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="walk.css">
+<script type="importmap">{"imports": {"three": "./lib/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Flat 101 in 3D. Arrow keys or W A S D to walk, drag to look around."></canvas>
+
+<header id="top">
+  <a id="photos" class="pill" href="index.html#tour-hall">Back to photos</a>
+  <strong id="room"></strong>
+</header>
+<div id="tools">
+  <button id="paintbtn" class="pill" type="button" aria-expanded="false" aria-controls="paint"><i></i>Wall colours</button>
+  <button id="dark" class="pill round" type="button" aria-pressed="false" aria-label="Night view" title="Night view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></button>
+</div>
+
+<section id="paint" aria-label="Wall colours" hidden>
+  <header><b id="what"></b><button id="shut" type="button" aria-label="Close wall colours">×</button></header>
+  <div id="where" role="group" aria-label="Which walls">
+    <button type="button" data-all="" aria-pressed="true">This room</button>
+    <button type="button" data-all="1" aria-pressed="false">All rooms</button>
+  </div>
+  <div id="shades" role="group" aria-label="Shades"></div>
+  <label id="own"><input id="pick" type="color" value="#d8c3a5"><span>Any other colour</span></label>
+  <p class="small">Colours on a screen differ a little from real paint.</p>
+</section>
+
+<footer id="foot">
+  <nav id="rooms" aria-label="Rooms"></nav>
+  <p class="small" id="help"></p>
+</footer>
+<div id="stick" aria-hidden="true"><i></i></div>
+<p id="status" role="status">Loading the flat…</p>
+<script type="module" src="walk.js"></script>
+</body>
+</html>

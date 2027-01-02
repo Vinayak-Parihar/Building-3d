@@ -14,3 +14,5 @@ __pycache__/
 /hall.png
 /hall_tv.png
 /kitchen.png
+# in-between step of walk_export.py
+/walk_101.blend

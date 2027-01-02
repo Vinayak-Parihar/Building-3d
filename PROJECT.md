@@ -29,7 +29,7 @@
 | 13 | Flat मध्ये उडत जाणे, camera view, रात्रीचे दिवे | "Inside" दाबल्यावर camera निवडलेल्या flat च्या hall पर्यंत जातो (पुन्हा दाबले की लगेच आत). वर उजवीकडच्या camera बटणाने building भोवती फेरी; view ला हात लावला की थांबते. Zoom केल्यावर camera निवडलेल्या मजल्याकडे जातो. संध्याकाळी दिवे एक एक करून लागतात. | `web/app.js` (`enter`, `drone`, `setLights`) |
 | 14 | रस्त्यावरचे दिवे | विजेच्या खांबांवर दिवे; उजेड फक्त रस्त्यावर, building वर नाही. रात्री मधूनच एखादा दिवा लुकलुकतो किंवा काही सेकंद बंद पडतो. | `web/app.js` (`street`, `streetLight`) |
 | 10 | Render kit | दुसऱ्या machine वर 4K photos बनवण्यासाठी. Textures आत pack केल्या आहेत. | `render_kit/` |
-| 11 | Flat 101 मध्ये 3D चालणे, भिंतींचे रंग | 360° photos तसेच आहेत; tour मधल्या "Walk in 3D" बटणाने वेगळे page उघडते. चालणे (keyboard, phone वर गोल बटण, किंवा जमिनीवर click), दिवस/रात्र, एका किंवा सगळ्या rooms च्या भिंतींचा रंग (निवड त्या device वर राहते). उजेड Blender मधून bake केलेला, त्यामुळे रंग बदलल्यावर परत render लागत नाही. एकाच file च्या demo मध्ये हे नाही. | `web/walk.html`, `web/walk.js`, `web/walk/`, `walk_export.py` |
+| 15 | Flat 101 मध्ये 3D चालणे, भिंतींचे रंग | 360° photos तसेच आहेत; tour मधल्या "Walk in 3D" बटणाने वेगळे page उघडते. चालणे (keyboard, phone वर गोल बटण, किंवा जमिनीवर click), दिवस/रात्र, एका किंवा सगळ्या rooms च्या भिंतींचा रंग (निवड त्या device वर राहते). उजेड Blender मधून bake केलेला, त्यामुळे रंग बदलल्यावर परत render लागत नाही. एकाच file च्या demo मध्ये हे नाही. | `web/walk.html`, `web/walk.js`, `web/walk/`, `walk_export.py` |
 
 Flat 101 चे 8 view: hall, kitchen, passage, bedroom 1, balcony, bedroom 2, attached toilet, common toilet.
 
